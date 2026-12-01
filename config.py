@@ -122,14 +122,49 @@ SPECIFIC_HUMIDITY = 0.0
 # climb-out, 217 at take-off), so a power-law fit between modes has no physical
 # basis; linear interpolation between certification points is the simplest
 # assumption that reproduces the EEDB values exactly. Values outside the EEDB
-# fuel-flow range are clipped to the nearest mode. No altitude correction is
-# applied in the basic method (that is what MEEM would add).
+# fuel-flow range are clipped to the nearest mode.
+# LIMITATION OF THE BASIC METHOD: the nvPM EIs are NOT corrected for altitude.
+# Unlike NOx (BFFM2 applies the delta/theta and humidity corrections), the
+# EEDB nvPM values are sea-level ground-test values and are used as such at
+# 13 km; changes in combustor inlet conditions, and hence in soot formation
+# and oxidation, at cruise are ignored. An altitude-aware method such as MEEM
+# (Ahrens et al. 2022) would address this (candidate advanced method, set 1).
 
 # ---------------------------------------------------------------------------
 # Output grid
 # ---------------------------------------------------------------------------
 GRID_RES_DEG = 1.0          # 1 deg x 1 deg, same as data/Emissions/LONG.nc
+GRID_DZ_M = 100.0           # vertical slices of the 3D fuel grid (specification table)
+GRID_ZMAX_M = 16000.0       # top of the 3D grid (> G650ER ceiling, 51 000 ft = 15.5 km)
 WAYPOINT_SPACING_KM = 1.0   # great-circle discretisation for gridding
+
+# ---------------------------------------------------------------------------
+# Set 2 -- atmospheric composition (QAEI Tutorial 2; specification Appendix B)
+# ---------------------------------------------------------------------------
+# GEOS-Chem responses in data/GC_Output are for a reference emission of
+# 28.1 Gg NOx/yr (NO2 mass basis) on the route (specification, Appendix B).
+# Responses are scaled linearly: f = (annual cruise NOx) / GC_REF_NOX_KG.
+# Note: data/Emissions/LONG.nc actually integrates to 28.0 Gg NOx/yr (0.4 %
+# lower); we keep the specification value 28.1 Gg.
+GC_REF_NOX_KG = 28.1e6
+M_O3_KG_MOL = 47.997e-3      # molar mass of O3 [kg/mol]
+DU_MOL_M2 = 4.4615e-4        # 1 Dobson unit = 2.687e20 molecules/m2 = 4.4615e-4 mol/m2 (T2)
+
+# ---------------------------------------------------------------------------
+# Scenarios (coursework specification). Each scenario multiplies the BAU
+# emission indices / fuel price; the fuel burn itself is unchanged.
+#   BAU: conventional kerosene.
+#   SAF: sulphur-free SAF -- NOx -5 %, nvPM -50 % (mass and number), fuel 2x
+#        more expensive. The combustion CO2 EI (3.16) is kept, as nothing else
+#        is specified (no life-cycle CO2 credit is taken).
+# Note: the GEOS-Chem data respond to NOx only, so the "sulphur-free" effect
+# of SAF on surface PM2.5 (less sulphate) is NOT modelled: the SAF change in
+# O3 and PM2.5 comes only from the 5 % NOx cut.
+# ---------------------------------------------------------------------------
+SCENARIOS = {
+    "BAU": {"NOx_factor": 1.00, "nvPM_factor": 1.0, "fuel_price_factor": 1.0, "sulphur_free": False},
+    "SAF": {"NOx_factor": 0.95, "nvPM_factor": 0.5, "fuel_price_factor": 2.0, "sulphur_free": True},
+}
 
 # ---------------------------------------------------------------------------
 # Method selection. main.py runs every set with METHODS_BASIC into
