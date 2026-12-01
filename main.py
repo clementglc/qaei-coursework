@@ -27,6 +27,7 @@ import cartopy.feature as cfeature
 import config as cfg
 import emissions as em
 import composition as comp
+import contrails as con
 
 
 # ---------------------------------------------------------------------------
@@ -207,6 +208,34 @@ def composition_maps(gc, c, out_dir):
 
 
 # ---------------------------------------------------------------------------
+# Set 3 -- contrails
+# ---------------------------------------------------------------------------
+def print_contrails(cdata, dep, stats, impact):
+    print(f"  Files: {impact['n_flights_simulated']} flights, distance_in_km = "
+          f"{cdata['distance_km']:,.2f}, {len(cdata['waypoints'])} waypoints, "
+          f"max latitude {cdata['waypoints'][:, 1].max():.1f} N")
+    print(f"  Departure times in files: {dep['utc']} UTC (specification: 09:00 UTC) "
+          f"-> LAX local {dep['lax_local']} "
+          f"({dep['n_standard']} flights PST UTC-8, {dep['n_dst']} PDT UTC-7), "
+          f"local date {dep['local_date_shift_days']:+d} day. Not corrected (question to module lead).")
+    print(f"  EF per flight: mean {impact['mean_ef_per_flight_J']:.3e} J, "
+          f"median {impact['median_ef_per_flight_J']:.3e} J; mean per km "
+          f"{impact['mean_ef_per_km_J'] / 1e9:.1f} GJ/km")
+    print(f"  Flights: {impact['pct_warming']:.1f} % net warming, "
+          f"{impact['pct_cooling']:.1f} % net cooling, {impact['pct_zero']:.1f} % ef = 0")
+    print(f"  Monthly EF per km [GJ/km]:")
+    print(f"    {'month':<6}{'n':>4}{'mean':>9}{'std':>9}{'median':>9}{'min':>9}{'max':>9}")
+    for r in stats:
+        print(f"    {con.MONTH_NAMES[r['month'] - 1]:<6}{r['n']:>4}" + "".join(
+            f"{r[k] / 1e9:>9.1f}" for k in ("mean", "std", "median", "min", "max")))
+    print(f"  Annual EF: {impact['annual_ef_J']:.4e} J (mean EF/km x route distance x "
+          f"{cfg.FLIGHTS_PER_YEAR}); check sum(365 ef) x 2 = {impact['annual_ef_check_J']:.4e} J")
+    print(f"  Contrail climate impact: {impact['annual_co2eq_t']:,.0f} t CO2eq/yr "
+          f"(efficacy {cfg.CONTRAIL_EFFICACY}, AGWP100_CO2 {cfg.AGWP100_CO2:g})")
+    print("  SAF: contrails kept identical to BAU (pre-computed data do not respond to nvPM).")
+
+
+# ---------------------------------------------------------------------------
 # Output
 # ---------------------------------------------------------------------------
 def write_numerical(path, label, mission, results):
@@ -237,6 +266,19 @@ def write_numerical(path, label, mission, results):
             f"[{name}] global_mean_O3_column_change_DU = {c['dO3_column_DU']:.6e}",
             f"[{name}] pop_weighted_surface_O3_change_ppbv = {c['exposure_O3_ppbv']:.6e}",
             f"[{name}] pop_weighted_surface_PM25_change_ng_m3 = {c['exposure_PM_ng_m3']:.6e}",
+        ]
+        ct = r["contrails"]
+        lines += ["# Set 3 -- contrails (pre-computed pyContrails data, 2019 meteorology)"]
+        if name != "BAU":
+            lines += ["# NOTE: basic method -- pre-computed contrail data do not respond to "
+                      "nvPM, so contrails are IDENTICAL to BAU (not modelled for SAF)"]
+        lines += [
+            f"[{name}] contrail_climate_impact_tCO2eq = {ct['annual_co2eq_t']:.6e}",
+            f"[{name}] contrail_flights_net_warming_pct = {ct['pct_warming']:.2f}",
+            f"[{name}] contrail_flights_net_cooling_pct = {ct['pct_cooling']:.2f}",
+            f"[{name}] contrail_flights_zero_ef_pct = {ct['pct_zero']:.2f}",
+            f"[{name}] contrail_annual_energy_forcing_J = {ct['annual_ef_J']:.6e}",
+            f"[{name}] contrail_mean_energy_forcing_per_km_J = {ct['mean_ef_per_km_J']:.6e}",
         ]
     fl = results["BAU"]["flight"]
     lines += [
@@ -286,8 +328,21 @@ def run(data_dir, out_dir, methods, label):
         print_composition(name, results[name]["composition"])
     composition_maps(gc, results["BAU"]["composition"], out_dir)
 
+    # Set 3 -- contrails. With the basic (pre-computed) method the data do not
+    # respond to nvPM, so every scenario gets the BAU contrails (see config.py).
+    print("\nSet 3 -- contrails")
+    cdata = con.load_contrails(data_dir)
+    impact = con.contrail_impact(cdata, mission["distance_m"] / 1e3, method=methods["contrails"])
+    stats = con.monthly_stats(cdata)
+    print_contrails(cdata, con.departure_times(cdata["time"]), stats, impact)
+    for name in results:
+        results[name]["contrails"] = impact
+    con.plot_monthly(cdata, stats, os.path.join(out_dir, "contrails_monthly.png"))
+    con.plot_hist(cdata, impact, os.path.join(out_dir, "contrails_hist.png"))
+
     write_numerical(os.path.join(out_dir, "numerical.dat"), label, mission, results)
-    print(f"\n  Written: {out_dir}/numerical.dat, Fuelburn.png, Ozone.png, PM.png, fuel_grid_3d.npz")
+    print(f"\n  Written: {out_dir}/numerical.dat, Fuelburn.png, Ozone.png, PM.png, "
+          f"contrails_monthly.png, contrails_hist.png, fuel_grid_3d.npz")
 
 
 def main():

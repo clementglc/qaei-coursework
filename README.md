@@ -36,4 +36,5 @@ Résultats écrits dans `Results_Basic/` (méthodes basiques) puis `Results_Adva
 - `config.py` : toutes les hypothèses, commentées avec leurs sources ; choix des méthodes basique/avancée (`METHODS_BASIC`, `METHODS_ADVANCED`).
 - `emissions.py` : set 1 (émissions) — `calc_LTO`, `cruise_mission`, `cruise_fuel`, `NOx_EI`, `nvPM_EI`, `calc_waypoints`, `grid_fuel`.
 - `composition.py` : set 2 (composition) — réponses GEOS-Chem mises à l'échelle (ΔO₃ global, ΔO₃ et ΔPM2.5 en surface, expositions pondérées par la population `calc_exposure`), cartes avec `plot_sfc_cs` (annexe C).
-- `main.py` : enchaîne les calculs pour les scénarios BAU puis SAF (`config.SCENARIOS`) et écrit `numerical.dat`, `Fuelburn.png`, `Ozone.png`, `PM.png` et la grille 3D du carburant `fuel_grid_3d.npz`.
+- `contrails.py` : set 3 (traînées) — EF annuel à partir des simulations pyContrails pré-calculées, équivalent CO₂ (Teoh et al. 2020), statistiques mensuelles, figures `contrails_monthly.png` et `contrails_hist.png`.
+- `main.py` : enchaîne les calculs pour les scénarios BAU puis SAF (`config.SCENARIOS`) et écrit `numerical.dat`, `Fuelburn.png`, `Ozone.png`, `PM.png`, les figures des traînées et la grille 3D du carburant `fuel_grid_3d.npz`.
