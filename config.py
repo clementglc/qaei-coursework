@@ -151,6 +151,35 @@ M_O3_KG_MOL = 47.997e-3      # molar mass of O3 [kg/mol]
 DU_MOL_M2 = 4.4615e-4        # 1 Dobson unit = 2.687e20 molecules/m2 = 4.4615e-4 mol/m2 (T2)
 
 # ---------------------------------------------------------------------------
+# Set 3 -- contrails (QAEI Tutorial 3; specification Appendix B), basic method
+# Pre-computed pyContrails (CoCiP) runs, 2019 meteorology, one flight per day
+# LAX -> JMK: data/QAEI_Contrails/LONG_MM.npz, ef = energy forcing per flight [J].
+# Specification assumption: the return leg has the same EF per km as the
+# outbound leg, so annual EF = mean(ef / distance_in_km) x distance x 730.
+#
+# CO2-equivalent (GWP100-style, as in T3/T4, Teoh et al. 2020):
+#   CO2eq [kg] = EF [J] x efficacy / (AGWP100_CO2 x A_Earth x seconds per year)
+# Check with the T3 "Albion" example: -2.1e12 J/flight x 1 460 flights/yr
+#   -> -910 t CO2eq/yr (reproduced with these constants).
+# ---------------------------------------------------------------------------
+CONTRAIL_EFFICACY = 0.42      # ERF/RF efficacy of contrail cirrus (Lee et al. 2021; used by Teoh et al. 2020; T3/T4)
+AGWP100_CO2 = 8.8e-14         # [W m-2 yr kg-1] absolute GWP of CO2 over 100 yr (value given in PS5 data and T4)
+EARTH_AREA_M2 = 4.0 * np.pi * EARTH_RADIUS_M ** 2   # = 5.10e14 m2
+SECONDS_PER_YEAR = 365.25 * 86400.0
+
+# Departure time. The specification (Appendix B) says every flight takes off
+# at 09:00 UTC ("not local time!"), the T3 slide says "9 am local", but ALL
+# 365 timestamps in LONG_MM.npz are 01:00 UTC. Nothing is corrected here: the
+# question has been put to the module lead. In local time at LAX, 01:00 UTC is
+# 17:00 PST (UTC-8, winter) or 18:00 PDT (UTC-7, summer) on the PREVIOUS
+# calendar day, i.e. an evening departure and a largely night-time flight.
+# US daylight saving time in 2019 (Energy Policy Act 2005: 2nd Sunday of March
+# to 1st Sunday of November, 02:00 local):
+LAX_UTC_OFFSET_STANDARD_H = -8
+LAX_UTC_OFFSET_DST_H = -7
+LAX_DST_2019_UTC = ("2019-03-10T10:00", "2019-11-03T09:00")   # [start, end) in UTC
+
+# ---------------------------------------------------------------------------
 # Scenarios (coursework specification). Each scenario multiplies the BAU
 # emission indices / fuel price; the fuel burn itself is unchanged.
 #   BAU: conventional kerosene.
@@ -160,6 +189,10 @@ DU_MOL_M2 = 4.4615e-4        # 1 Dobson unit = 2.687e20 molecules/m2 = 4.4615e-4
 # Note: the GEOS-Chem data respond to NOx only, so the "sulphur-free" effect
 # of SAF on surface PM2.5 (less sulphate) is NOT modelled: the SAF change in
 # O3 and PM2.5 comes only from the 5 % NOx cut.
+# Likewise, the pre-computed contrail data (basic method, set 3) do not respond
+# to nvPM: SAF contrails are kept IDENTICAL to BAU, although -50 % nvPM would
+# reduce ice-crystal numbers and contrail forcing in reality (this is what an
+# advanced contrail method such as CoCiP with SAF nvPM would capture).
 # ---------------------------------------------------------------------------
 SCENARIOS = {
     "BAU": {"NOx_factor": 1.00, "nvPM_factor": 1.0, "fuel_price_factor": 1.0, "sulphur_free": False},
