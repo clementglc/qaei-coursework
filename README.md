@@ -23,7 +23,16 @@ data/
 ## Utilisation
 
 ```
+conda activate qaei
 python main.py path/to/data
 ```
 
+L'environnement doit être **activé** : sous Windows, numpy (MKL) plante (code 0xC06D007F) si on lance `envs\qaei\python.exe` directement sans activation. Sans activation : `conda run -n qaei python main.py data`.
+
 Résultats écrits dans `Results_Basic/` (méthodes basiques) puis `Results_Advanced/` (méthode avancée).
+
+## Structure
+
+- `config.py` : toutes les hypothèses, commentées avec leurs sources ; choix des méthodes basique/avancée (`METHODS_BASIC`, `METHODS_ADVANCED`).
+- `emissions.py` : set 1 (émissions) — `calc_LTO`, `cruise_mission`, `cruise_fuel`, `NOx_EI`, `nvPM_EI`, `calc_waypoints`, `grid_fuel`.
+- `main.py` : enchaîne les calculs et écrit `numerical.dat` et les cartes.

@@ -1,0 +1,147 @@
+"""
+All modelling assumptions for the QAEI coursework (AERO70042, Imperial College London).
+
+Airline: "premium" charter -- Gulfstream G650ER, 2 x Rolls-Royce BR725,
+Los Angeles (LAX) <-> Mykonos (JMK), 1 round trip per day, load factor 60 %.
+Data set name: LONG.
+
+Every number used by emissions.py / main.py lives here, with its source.
+"T1" = QAEI Tutorial 1 slides (Dr S. Eastham, 2026), worked "Albion" example.
+"""
+
+import numpy as np
+
+# ---------------------------------------------------------------------------
+# Physical constants
+# ---------------------------------------------------------------------------
+EARTH_RADIUS_M = 6371.0e3   # mean Earth radius [m] (T1 / problem sheet 1)
+G0 = 9.80665                # standard gravity [m s-2] (ISA definition)
+R_AIR = 287.053             # specific gas constant of dry air [J kg-1 K-1] (ISA, = 8.314/0.02897)
+GAMMA_AIR = 1.4             # ratio of specific heats of air [-]
+
+# ISA (ICAO Standard Atmosphere, Doc 7488), troposphere + lower stratosphere
+ISA_T0 = 288.15             # sea-level temperature [K]
+ISA_P0 = 101325.0           # sea-level pressure [Pa]
+ISA_LAPSE = 0.0065          # tropospheric lapse rate [K m-1], valid 0-11 km
+ISA_Z_TROPOPAUSE = 11000.0  # [m]; isothermal layer 11-20 km at 216.65 K
+
+# ---------------------------------------------------------------------------
+# Route (T1 airport sheet). Coordinates in (deg, min, sec, hemisphere).
+# ---------------------------------------------------------------------------
+LAX = {"name": "Los Angeles (LAX)", "lat": (33, 56, 33, "N"), "lon": (118, 24, 29, "W")}
+JMK = {"name": "Mykonos (JMK)",     "lat": (37, 26, 6, "N"),  "lon": (25, 20, 53, "E")}
+
+FLIGHTS_PER_DAY = 2          # 1 round trip per day (coursework specification)
+DAYS_PER_YEAR = 365
+FLIGHTS_PER_YEAR = FLIGHTS_PER_DAY * DAYS_PER_YEAR   # = 730
+# Outbound and return legs are assumed identical (same great circle, same fuel).
+
+# Reference distance used by the pre-computed pyContrails runs
+# (data/QAEI_Contrails/LONG_*.npz, variable distance_in_km) -- used only as a check.
+CONTRAIL_FILE_DISTANCE_KM = 11236.96
+
+# ---------------------------------------------------------------------------
+# Aircraft: Gulfstream G650ER (T1 aircraft sheet)
+# ---------------------------------------------------------------------------
+MTOW_KG = 47000.0            # maximum take-off weight
+MAX_FUEL_KG = 21900.0        # maximum fuel capacity
+SEATS = 19
+PAX_MASS_KG = 100.0          # passenger + baggage (T1 worked example)
+LOAD_FACTOR = 0.60           # coursework specification (premium airline)
+CRUISE_MACH = 0.88           # T1 aircraft sheet
+LIFT_TO_DRAG = 17.0          # cruise L/D (T1 aircraft sheet)
+
+# Operating empty weight, estimated as MTOW minus full payload minus full fuel:
+# 47.0 - 19 x 0.1 - 21.9 = 23.2 t (agreed assumption; the real G650ER OEW is
+# close to 24-25 t, so this is a slight underestimate).
+OEW_KG = MTOW_KG - SEATS * PAX_MASS_KG - MAX_FUEL_KG
+PAYLOAD_KG = LOAD_FACTOR * SEATS * PAX_MASS_KG       # = 1 140 kg
+# Mass at the END of cruise (Breguet is written from the end mass). No reserve
+# fuel is carried (simplification agreed for this project).
+MASS_END_OF_CRUISE_KG = OEW_KG + PAYLOAD_KG          # = 24 340 kg
+
+# ---------------------------------------------------------------------------
+# Fuel and Breguet range equation (T1)
+#   m_fuel = m_end * (exp(c d) - 1),  c = g / (L/D * LHV * eta)
+# ---------------------------------------------------------------------------
+FUEL_LHV_J_PER_KG = 43.2e6   # Jet-A lower heating value (T1)
+ETA_OVERALL = 0.30           # overall propulsive efficiency (T1)
+ETA_SENSITIVITY = [0.25, 0.30, 0.35]   # sensitivity range on eta
+
+# Fuel-based emission indices [kg / kg fuel] (T1; Lee et al. 2021)
+EI_CO2 = 3.16
+EI_H2O = 1.24
+
+# ---------------------------------------------------------------------------
+# Cruise altitude: GEOS-Chem L72 vertical grid, level 32.
+# data/Emissions/LONG.nc puts all NOx in level 32 (checked at run time in main.py).
+# Hybrid coefficients at the bottom (edge 32) and top (edge 33) of level 32,
+# P_edge = Ap + Bp * P_surf; level midpoint = mean of its two edge pressures.
+# Source: "GEOS-Chem Classic vertical grids", 72-level grid,
+#   https://geos-chem.readthedocs.io/en/latest/supplemental-guides/vertical-grids.html
+#   (values from GeosUtil/pressure_mod.F90).
+# Result: p_mid = 163.66 hPa -> ISA pressure altitude 13 056 m (FL428),
+#   T = 216.65 K. (The GEOS-Chem page lists 13.134 km for this level; we use
+#   the ISA pressure altitude, consistent with reading T and p from ISA.)
+# ---------------------------------------------------------------------------
+GC_CRUISE_LEVEL = 32                       # 1-based level index, positive up
+GC_AP_HPA = {32: 176.93, 33: 150.393}      # edge index -> Ap [hPa]
+GC_BP = {32: 8.175413e-09, 33: 0.0}        # edge index -> Bp [-]
+GC_SURFACE_PRESSURE_HPA = 1013.25          # sea-level column, as in the GEOS-Chem table
+
+# ---------------------------------------------------------------------------
+# Engine: Rolls-Royce BR725, 2 per aircraft. ICAO Aircraft Engine Emissions
+# Databank (EEDB), as given on the T1 engine sheet.
+# Mode order everywhere: take-off, climb-out, approach, idle.
+# ---------------------------------------------------------------------------
+N_ENGINES = 2
+LTO_MODES = ["takeoff", "climbout", "approach", "idle"]
+EEDB = {
+    "fuel_flow_kg_s": np.array([0.789, 0.650, 0.221, 0.085]),   # per engine
+    "EI_NOx_g_kg":    np.array([16.92, 13.32, 7.81, 3.38]),     # as NO2
+    "EI_nvPM_mass_mg_kg": np.array([216.7, 227.3, 20.8, 22.4]),
+    "EI_nvPM_num_per_kg": np.array([1.13e15, 1.65e15, 1.09e15, 1.34e15]),
+}
+
+# ICAO LTO times in mode [min] (T1). "Idle" = taxi-in + taxi-out (26 min).
+LTO_TIMES_MIN = np.array([0.7, 2.2, 4.0, 26.0])
+
+# ---------------------------------------------------------------------------
+# Boeing Fuel Flow Method 2 (BFFM2) -- DuBois & Paynter (2006), SAE 2006-01-1987
+# ---------------------------------------------------------------------------
+# Installation correction factors applied to the EEDB reference fuel flows
+# (take-off, climb-out, approach, idle) before the log-log fit.
+BFFM2_INSTALLATION_FACTORS = np.array([1.010, 1.013, 1.020, 1.100])
+# Specific humidity at cruise [kg/kg]: dry air assumed (q = 0), so
+# H = -19 (q - 0.0063) = +0.1197 and exp(H) = 1.127.
+SPECIFIC_HUMIDITY = 0.0
+# nvPM "basic" method: EEDB nvPM EIs interpolated at the sea-level-equivalent
+# fuel flow W_ff (same installation-corrected fuel-flow axis as NOx).
+# Interpolation is piecewise LINEAR in fuel flow (not log-log): the BR725 nvPM
+# EIs are not monotonic in thrust (~21 mg/kg at approach/idle, ~227 mg/kg at
+# climb-out, 217 at take-off), so a power-law fit between modes has no physical
+# basis; linear interpolation between certification points is the simplest
+# assumption that reproduces the EEDB values exactly. Values outside the EEDB
+# fuel-flow range are clipped to the nearest mode. No altitude correction is
+# applied in the basic method (that is what MEEM would add).
+
+# ---------------------------------------------------------------------------
+# Output grid
+# ---------------------------------------------------------------------------
+GRID_RES_DEG = 1.0          # 1 deg x 1 deg, same as data/Emissions/LONG.nc
+WAYPOINT_SPACING_KM = 1.0   # great-circle discretisation for gridding
+
+# ---------------------------------------------------------------------------
+# Method selection. main.py runs every set with METHODS_BASIC into
+# Results_Basic/, then with METHODS_ADVANCED into Results_Advanced/.
+# Each key is a swappable step; see the registries in emissions.py.
+# ---------------------------------------------------------------------------
+METHODS_BASIC = {
+    "cruise_fuel": "breguet",       # emissions.CRUISE_FUEL_METHODS
+    "nvpm": "eedb_interp",          # emissions.NVPM_METHODS
+    "contrails": "precomputed",     # not implemented yet (set 3)
+}
+# Advanced method not chosen yet (to agree with the module lead). Set this to a
+# copy of METHODS_BASIC with one entry replaced once it is implemented;
+# None = skip the advanced run.
+METHODS_ADVANCED = None
