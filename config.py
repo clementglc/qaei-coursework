@@ -180,6 +180,73 @@ LAX_UTC_OFFSET_DST_H = -7
 LAX_DST_2019_UTC = ("2019-03-10T10:00", "2019-11-03T09:00")   # [start, end) in UTC
 
 # ---------------------------------------------------------------------------
+# Set 4 -- impacts (QAEI Tutorial 4, annotated 2025 edition; to be checked
+# against the 2026 tutorial on 7 Dec.), basic method
+# ---------------------------------------------------------------------------
+# Population: data/GC_Output/Population_2015_c48.nc (variable pop, 2015,
+# 7.35e9 people). Adults aged 30+ = 65 % of the population (T4 assumption,
+# applied uniformly to every cell -- in reality the age structure varies a lot
+# between countries).
+POP_FRACTION_30PLUS = 0.65
+
+# PM2.5 mortality, US EPA log-linear concentration-response function
+# (all-cause mortality, adults 30+): 1 % increase in risk per ug/m3 (T4).
+BETA_PM_PER_UG_M3 = np.log(1.01)
+BASELINE_MORTALITY_ALLCAUSE_30PLUS = 0.007      # deaths per person per year (T4)
+
+# O3 mortality, Jerrett et al. (2009, NEJM) long-term respiratory mortality:
+# +14 % risk per 10 ppbv (T4). Baseline respiratory mortality 490 per million
+# per year, applied to adults 30+ (T4).
+# Limitation: Jerrett's exposure metric is a seasonal (April-September) mean of
+# daily maximum 1-h ozone, and T4 mentions MDA8 ozone; we only have ANNUAL-MEAN
+# surface O3 changes from GEOS-Chem, which is not the same metric.
+BETA_O3_PER_PPBV = np.log(1.14) / 10.0
+BASELINE_MORTALITY_RESP_30PLUS = 490e-6         # deaths per person per year (T4)
+
+# Check against the T4 worked "Albion" example: P30+ = 5.3e9 (65 % of 8.2e9),
+# dPM2.5 = 0.012 ng/m3, dO3 = 0.2 pptv -> about 4.5 (PM2.5) and 6.8 (O3)
+# deaths per year (tested at run time in impacts.py).
+ALBION_TEST = {"P30": 5.3e9, "dPM_ng_m3": 0.012, "dO3_pptv": 0.2,
+               "expected_PM": 4.5, "expected_O3": 6.8}
+
+# Climate, GWP100 (t CO2eq):
+#   CO2: mass of CO2 from set 1; contrails: set 3 (already in CO2eq);
+#   NOx: GWP100 = 34.7 per kg NOx on an NO2 basis (Lee et al. 2020, net
+#   aviation NOx effect, as used in T2).
+GWP100_NOX = 34.7
+
+# Valuation, USD2024.
+# Value of a statistical life: US EPA 7.4 M USD2006, updated with the T4
+# formula VSL_y = VSL_2006 x (D_y / D_2006) x (G_y / G_2006)^0.7 (D = price
+# deflator, G = real income per capita, income elasticity 0.7) -> ~17 M USD2024.
+# Applied to every death worldwide (T4 choice). This is debatable for global
+# impacts: most of the deaths here occur outside the US (China, India,
+# Europe), where income-adjusted VSLs would be much lower; an equity-weighted
+# or country-specific VSL would change the health cost substantially.
+VSL_2006_USD = 7.4e6
+DEFLATOR_RATIO_2024_2006 = 1.49     # D_2024 / D_2006 (T4)
+INCOME_RATIO_2024_2006 = 1.86       # G_2024 / G_2006 (T4)
+VSL_INCOME_ELASTICITY = 0.7
+VSL_USD = VSL_2006_USD * DEFLATOR_RATIO_2024_2006 * INCOME_RATIO_2024_2006 ** VSL_INCOME_ELASTICITY
+
+# Social cost of carbon: 226 USD2024 per t CO2 (US EPA 2023, 2 % near-term
+# Ramsey discounting; 190 USD2020 updated to 2024 in T4). Applied to the CO2,
+# NOx and contrail CO2eq alike.
+SCC_USD_PER_T_CO2 = 226.0
+
+# Fuel price: 2024 average jet fuel price 99 USD/barrel (IATA, fuel fact
+# sheet), 1 barrel = 158.987 L, jet fuel density 0.8 kg/L -> ~0.78 USD/kg.
+# SAF price = BAU price x fuel_price_factor (x2, coursework specification).
+JET_FUEL_PRICE_USD_PER_BBL = 99.0
+LITRES_PER_BARREL = 158.987
+JET_FUEL_DENSITY_KG_L = 0.8
+JET_FUEL_PRICE_USD_PER_KG = JET_FUEL_PRICE_USD_PER_BBL / (LITRES_PER_BARREL * JET_FUEL_DENSITY_KG_L)
+
+# Sensitivity only (not in numerical.dat): SAF life-cycle CO2 reduction.
+# The specification gives no CO2 benefit for SAF; we show 0, 50 and 80 %.
+SAF_LIFECYCLE_CO2_REDUCTION_SENSITIVITY = [0.0, 0.5, 0.8]
+
+# ---------------------------------------------------------------------------
 # Scenarios (coursework specification). Each scenario multiplies the BAU
 # emission indices / fuel price; the fuel burn itself is unchanged.
 #   BAU: conventional kerosene.

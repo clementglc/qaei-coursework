@@ -28,6 +28,7 @@ import config as cfg
 import emissions as em
 import composition as comp
 import contrails as con
+import impacts as imp
 
 
 # ---------------------------------------------------------------------------
@@ -236,6 +237,40 @@ def print_contrails(cdata, dep, stats, impact):
 
 
 # ---------------------------------------------------------------------------
+# Set 4 -- impacts
+# ---------------------------------------------------------------------------
+def calc_impacts(result, gc, distance_km, scenario):
+    """Mortality, climate and valuation for one scenario."""
+    n = cfg.FLIGHTS_PER_YEAR
+    fl = result["flight"]
+    mort = imp.calc_mortality(gc["population"], result["composition"])
+    clim = imp.calc_climate(fl["CO2_kg"] * n, fl["NOx_kg"] * n,
+                            result["contrails"]["annual_co2eq_t"])
+    val = imp.calc_valuation(clim, mort, fl["fuel_kg"] * n, scenario["fuel_price_factor"])
+    ind = imp.intensity_indicators(val["damages_total_usd"], distance_km)
+    return {"mortality": mort, "climate": clim, "valuation": val, "indicators": ind}
+
+
+def print_impacts(name, r):
+    m, c, v, i = r["mortality"], r["climate"], r["valuation"], r["indicators"]
+    M = 1e6
+    print(f"\n  [{name}] Deaths/yr: O3 {m['deaths_O3']:.3f}, PM2.5 {m['deaths_PM25']:.3f}, "
+          f"total {m['deaths_total']:.3f}  (exposure-based check: O3 "
+          f"{m['deaths_O3_from_exposure']:.3f}, PM2.5 {m['deaths_PM25_from_exposure']:.3f})")
+    print(f"    Climate [t CO2eq/yr]: CO2 {c['CO2_t']:,.0f}, NOx {c['NOx_tCO2eq']:,.0f}, "
+          f"contrails {c['contrails_tCO2eq']:,.0f}, total {c['total_tCO2eq']:,.0f}")
+    print(f"    Damages [M USD2024/yr]: climate CO2 {v['cost_climate_CO2_usd'] / M:.2f}, "
+          f"NOx {v['cost_climate_NOx_usd'] / M:.2f}, contrails {v['cost_climate_contrails_usd'] / M:.2f}; "
+          f"air quality O3 {v['cost_aq_O3_usd'] / M:.2f}, PM2.5 {v['cost_aq_PM25_usd'] / M:.2f}; "
+          f"TOTAL {v['damages_total_usd'] / M:.2f} "
+          f"({100 * v['cost_climate_total_usd'] / v['damages_total_usd']:.0f} % climate)")
+    print(f"    Fuel: {v['fuel_price_usd_per_kg']:.3f} USD/kg -> {v['fuel_cost_usd'] / M:.2f} M USD/yr")
+    print(f"    Damages per passenger {i['damages_per_passenger_usd']:,.0f} USD "
+          f"({i['passengers_per_year']:,.0f} pax/yr); per ASK {i['damages_per_ASK_usd']:.3f} USD "
+          f"({i['ASK_per_year']:.3e} ASK/yr)")
+
+
+# ---------------------------------------------------------------------------
 # Output
 # ---------------------------------------------------------------------------
 def write_numerical(path, label, mission, results):
@@ -279,6 +314,38 @@ def write_numerical(path, label, mission, results):
             f"[{name}] contrail_flights_zero_ef_pct = {ct['pct_zero']:.2f}",
             f"[{name}] contrail_annual_energy_forcing_J = {ct['annual_ef_J']:.6e}",
             f"[{name}] contrail_mean_energy_forcing_per_km_J = {ct['mean_ef_per_km_J']:.6e}",
+        ]
+        m, cl = r["impacts"]["mortality"], r["impacts"]["climate"]
+        v, ind = r["impacts"]["valuation"], r["impacts"]["indicators"]
+        lines += [
+            "# Set 4 -- impacts (GWP100; USD2024)",
+            f"[{name}] deaths_O3_per_year = {m['deaths_O3']:.6e}",
+            f"[{name}] deaths_PM25_per_year = {m['deaths_PM25']:.6e}",
+            f"[{name}] deaths_total_per_year = {m['deaths_total']:.6e}",
+            f"[{name}] climate_CO2_tCO2eq = {cl['CO2_t']:.6e}",
+            f"[{name}] climate_NOx_tCO2eq = {cl['NOx_tCO2eq']:.6e}",
+            f"[{name}] climate_contrails_tCO2eq = {cl['contrails_tCO2eq']:.6e}",
+            f"[{name}] climate_total_tCO2eq = {cl['total_tCO2eq']:.6e}",
+            f"[{name}] cost_climate_CO2_USD2024 = {v['cost_climate_CO2_usd']:.6e}",
+            f"[{name}] cost_climate_NOx_USD2024 = {v['cost_climate_NOx_usd']:.6e}",
+            f"[{name}] cost_climate_contrails_USD2024 = {v['cost_climate_contrails_usd']:.6e}",
+            f"[{name}] cost_air_quality_O3_USD2024 = {v['cost_aq_O3_usd']:.6e}",
+            f"[{name}] cost_air_quality_PM25_USD2024 = {v['cost_aq_PM25_usd']:.6e}",
+            f"[{name}] environmental_damages_total_USD2024 = {v['damages_total_usd']:.6e}",
+            f"[{name}] fuel_cost_USD2024 = {v['fuel_cost_usd']:.6e}",
+            f"[{name}] damages_per_passenger_USD2024 = {ind['damages_per_passenger_usd']:.6e}",
+            f"[{name}] damages_per_ASK_USD2024 = {ind['damages_per_ASK_usd']:.6e}",
+        ]
+    if "SAF" in results and "BAU" in results:
+        b = imp.saf_balance(results["BAU"]["impacts"]["valuation"],
+                            results["SAF"]["impacts"]["valuation"])
+        lines += [
+            "",
+            "## SAF vs BAU (USD2024/yr; balance > 0 means SAF is worth it)",
+            "# No life-cycle CO2 credit for SAF; contrails identical (basic method).",
+            f"SAF_avoided_damages_USD2024 = {b['avoided_damages_usd']:.6e}",
+            f"SAF_fuel_surcharge_USD2024 = {b['fuel_surcharge_usd']:.6e}",
+            f"SAF_net_balance_USD2024 = {b['net_benefit_usd']:.6e}",
         ]
     fl = results["BAU"]["flight"]
     lines += [
@@ -339,6 +406,30 @@ def run(data_dir, out_dir, methods, label):
         results[name]["contrails"] = impact
     con.plot_monthly(cdata, stats, os.path.join(out_dir, "contrails_monthly.png"))
     con.plot_hist(cdata, impact, os.path.join(out_dir, "contrails_hist.png"))
+
+    # Set 4 -- impacts
+    print("\nSet 4 -- impacts")
+    d_pm, d_o3, ok = imp.albion_check()
+    print(f"  T4 Albion check: PM2.5 {d_pm:.2f} (expected ~4.5), O3 {d_o3:.2f} (expected ~6.8) "
+          f"deaths/yr -> {'OK' if ok else 'MISMATCH'}")
+    print(f"  VSL = {cfg.VSL_USD / 1e6:.2f} M USD2024; SCC = {cfg.SCC_USD_PER_T_CO2:.0f} USD/t; "
+          f"jet fuel {cfg.JET_FUEL_PRICE_USD_PER_KG:.4f} USD/kg; "
+          f"P30+ = {cfg.POP_FRACTION_30PLUS * gc['population'].sum():.3e}")
+    for name, scenario in cfg.SCENARIOS.items():
+        results[name]["impacts"] = calc_impacts(results[name], gc, mission["distance_m"] / 1e3,
+                                                scenario)
+        print_impacts(name, results[name]["impacts"])
+    val_bau = results["BAU"]["impacts"]["valuation"]
+    val_saf = results["SAF"]["impacts"]["valuation"]
+    b = imp.saf_balance(val_bau, val_saf)
+    print(f"\n  SAF vs BAU [M USD2024/yr]: avoided damages {b['avoided_damages_usd'] / 1e6:+.3f}, "
+          f"fuel surcharge {b['fuel_surcharge_usd'] / 1e6:.3f}, "
+          f"net balance {b['net_benefit_usd'] / 1e6:+.3f}")
+    print("  Sensitivity, SAF life-cycle CO2 reduction (not in the specification):")
+    for red in cfg.SAF_LIFECYCLE_CO2_REDUCTION_SENSITIVITY:
+        s = imp.saf_balance_lifecycle_co2(val_bau, val_saf, red)
+        print(f"    {100 * red:3.0f} %: avoided {s['avoided_damages_usd'] / 1e6:+.3f}, "
+              f"net balance {s['net_benefit_usd'] / 1e6:+.3f} M USD/yr")
 
     write_numerical(os.path.join(out_dir, "numerical.dat"), label, mission, results)
     print(f"\n  Written: {out_dir}/numerical.dat, Fuelburn.png, Ozone.png, PM.png, "
