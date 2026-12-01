@@ -1,0 +1,17 @@
+# Données d'entrée (Google Drive du module) : pas sur GitHub
+data/
+
+# Sorties générées par main.py
+Results_Basic/
+Results_Advanced/
+
+# Caches Python / Jupyter
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.pytest_cache/
+
+# Éditeur / système
+.vscode/
+.DS_Store
+Thumbs.db
