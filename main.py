@@ -2,14 +2,14 @@
 QAEI coursework -- annual climate and air-quality impacts of a fictional
 airline (Gulfstream G650ER, LAX <-> JMK).
 
-Usage:
+Usage (with the qaei conda environment ACTIVATED):
     python main.py path/to/data
 
 path/to/data must contain Emissions/, GC_Output/ and QAEI_Contrails/.
-Runs every set with the basic methods into Results_Basic/, then (once an
-advanced method is configured in config.METHODS_ADVANCED) into Results_Advanced/.
+Runs every set for every scenario (BAU, then SAF) with the basic methods into
+Results_Basic/, then (once config.METHODS_ADVANCED is set) into Results_Advanced/.
 
-Implemented so far: set 1 (emissions).
+Implemented so far: set 1 (emissions), set 2 (composition).
 """
 
 import os
@@ -26,6 +26,7 @@ import cartopy.feature as cfeature
 
 import config as cfg
 import emissions as em
+import composition as comp
 
 
 # ---------------------------------------------------------------------------
@@ -44,10 +45,10 @@ def check_inputs(data_dir, mission):
     ds = xr.open_dataset(os.path.join(data_dir, "Emissions", "LONG.nc"))
     nox = ds["nox"].isel(time=0)
     per_level = (nox > 0).sum(dim=("lat", "lon")).values
-    levels = ds["lev"].values[per_level > 0]
-    print(f"  LONG.nc: NOx emitted on level(s) {list(levels)} "
+    levels = [int(v) for v in ds["lev"].values[per_level > 0]]
+    print(f"  LONG.nc: NOx emitted on level(s) {levels} "
           f"(config uses level {cfg.GC_CRUISE_LEVEL})")
-    if list(levels) != [cfg.GC_CRUISE_LEVEL]:
+    if levels != [cfg.GC_CRUISE_LEVEL]:
         print("  WARNING: emission level differs from config.GC_CRUISE_LEVEL")
     footprint = (nox.sel(lev=cfg.GC_CRUISE_LEVEL) > 0).values
     ds.close()
@@ -57,12 +58,16 @@ def check_inputs(data_dir, mission):
 # ---------------------------------------------------------------------------
 # Set 1 -- emissions
 # ---------------------------------------------------------------------------
-def flight_emissions(mission, methods, eta=cfg.ETA_OVERALL):
-    """Cruise fuel and emissions of ONE flight with the chosen methods."""
+def flight_emissions(mission, methods, scenario=cfg.SCENARIOS["BAU"], eta=cfg.ETA_OVERALL):
+    """Cruise fuel and emissions of ONE flight with the chosen methods and
+    scenario (the scenario scales the NOx and nvPM EIs; fuel is unchanged)."""
     fuel = em.cruise_fuel(mission, method=methods["cruise_fuel"], eta=eta)
     Wf = fuel / mission["time_s"] / cfg.N_ENGINES          # kg/s per engine
     EI_NOx, nox_details = em.NOx_EI(Wf, mission)
     EI_nvPM_mass, EI_nvPM_num = em.nvPM_EI(Wf, mission, method=methods["nvpm"])
+    EI_NOx *= scenario["NOx_factor"]
+    EI_nvPM_mass *= scenario["nvPM_factor"]
+    EI_nvPM_num *= scenario["nvPM_factor"]
     return {
         "eta": eta,
         "fuel_kg": fuel,
@@ -80,8 +85,7 @@ def flight_emissions(mission, methods, eta=cfg.ETA_OVERALL):
     }
 
 
-def print_set1(mission, flight, lto, sensitivity):
-    n = cfg.FLIGHTS_PER_YEAR
+def print_mission(mission, flight):
     h = mission["time_s"] / 3600
     print("\nSet 1 -- emissions")
     print(f"  Route: {cfg.LAX['name']} {mission['origin'][0]:.4f}, {mission['origin'][1]:.4f}"
@@ -98,22 +102,29 @@ def print_set1(mission, flight, lto, sensitivity):
           f"start of cruise {cfg.MASS_END_OF_CRUISE_KG + flight['fuel_kg']:,.0f} kg")
     print(f"  Fuel flow per engine: {flight['fuel_flow_per_engine_kg_s']:.4f} kg/s; "
           f"sea-level equivalent W_ff = {flight['W_ff_kg_s']:.4f} kg/s")
-    print(f"  EI NOx: sea level {flight['EI_NOx_SL_g_kg']:.2f} -> cruise "
+    print(f"  EI NOx (BAU): sea level {flight['EI_NOx_SL_g_kg']:.2f} -> cruise "
           f"{flight['EI_NOx_g_kg']:.2f} g/kg (as NO2)")
-    print(f"  EI nvPM: {flight['EI_nvPM_mass_mg_kg']:.1f} mg/kg, "
-          f"{flight['EI_nvPM_num_per_kg']:.3e} #/kg")
+
+
+def print_emissions(name, flight):
+    n = cfg.FLIGHTS_PER_YEAR
+    print(f"\n  [{name}] EI NOx {flight['EI_NOx_g_kg']:.2f} g/kg, EI nvPM "
+          f"{flight['EI_nvPM_mass_mg_kg']:.1f} mg/kg, {flight['EI_nvPM_num_per_kg']:.3e} #/kg")
+    print(f"  {'Cruise only':<14}{'per flight':>14}{'per year':>14}")
     rows = [("Fuel", "fuel_kg", "kg"), ("CO2", "CO2_kg", "kg"), ("H2O", "H2O_kg", "kg"),
             ("NOx (NO2)", "NOx_kg", "kg"), ("nvPM mass", "nvPM_mass_kg", "kg"),
             ("nvPM number", "nvPM_number", "#")]
-    print(f"\n  {'Cruise only':<14}{'per flight':>14}{'per year':>14}")
     for label, key, unit in rows:
         print(f"  {label:<14}{flight[key]:>14.4g}{flight[key] * n:>14.4g} {unit}")
+
+
+def print_lto_and_sensitivity(lto, sensitivity):
     print(f"\n  LTO cycle (not in numerical.dat): per cycle fuel {lto['total']['fuel_kg']:.1f} kg, "
           f"NOx {lto['total']['NOx_kg']:.2f} kg, nvPM {lto['total']['nvPM_mass_kg'] * 1e3:.2f} g, "
           f"{lto['total']['nvPM_number']:.3e} particles")
     for mode, f, nx in zip(cfg.LTO_MODES, lto["fuel_kg"], lto["NOx_kg"]):
         print(f"    {mode:<9} fuel {f:7.1f} kg  NOx {nx:6.3f} kg")
-    print("\n  Sensitivity to eta (cruise, per flight):")
+    print("\n  Sensitivity to eta (BAU cruise, per flight):")
     for s in sensitivity:
         print(f"    eta = {s['eta']:.2f}: fuel {s['fuel_kg']:,.0f} kg, "
               f"NOx {s['NOx_kg']:.1f} kg (EI {s['EI_NOx_g_kg']:.2f} g/kg), "
@@ -149,29 +160,95 @@ def plot_fuelburn(fuel_kg, lat_c, lon_c, mission, path):
     plt.close(fig)
 
 
-def write_numerical(path, label, mission, flight):
+def grid_annual_fuel(mission, flight, footprint, out_dir):
+    """2D map (Fuelburn.png) and 3D grid (1 deg x 1 deg x 100 m, saved as npz)
+    of the annual cruise fuel burn."""
+    fuel_year = flight["fuel_kg"] * cfg.FLIGHTS_PER_YEAR
+    n_wp = int(np.ceil(mission["distance_m"] / 1e3 / cfg.WAYPOINT_SPACING_KM)) + 1
+    lat, lon = em.calc_waypoints(*mission["origin"], *mission["destination"], n_wp)
+    fuel2d, lat_c, lon_c = em.grid_fuel(lat, lon, fuel_year)
+    fuel3d, z_c, _, _ = em.grid_fuel(lat, lon, fuel_year, alt_m=mission["altitude_m"])
+    ours = fuel2d > 0
+    k_used = np.flatnonzero(fuel3d.sum(axis=(1, 2)))
+    print(f"\n  Gridding: {n_wp} waypoints, {ours.sum()} cells with fuel; LONG.nc has "
+          f"{footprint.sum()} cells, {np.sum(ours & footprint)} in common; "
+          f"max latitude {lat.max():.1f} N")
+    print(f"  3D grid {fuel3d.shape} (z, lat, lon): fuel in slice(s) "
+          f"{[f'{z_c[k] - cfg.GRID_DZ_M / 2:.0f}-{z_c[k] + cfg.GRID_DZ_M / 2:.0f} m' for k in k_used]}, "
+          f"total {fuel3d.sum():.6e} kg (2D total {fuel2d.sum():.6e} kg)")
+    np.savez_compressed(os.path.join(out_dir, "fuel_grid_3d.npz"),
+                        fuel_kg=fuel3d.astype(np.float32), z_m=z_c, lat=lat_c, lon=lon_c)
+    plot_fuelburn(fuel2d, lat_c, lon_c, mission, os.path.join(out_dir, "Fuelburn.png"))
+
+
+# ---------------------------------------------------------------------------
+# Set 2 -- composition
+# ---------------------------------------------------------------------------
+def print_composition(name, c):
+    print(f"\n  [{name}] f = {c['f']:.5f}")
+    print(f"    Global O3 burden change: {c['dO3_global_Tg'] * 1e3:+.3f} Gg "
+          f"({c['dO3_global_Tg']:+.5f} Tg); mean column {c['dO3_column_DU'] * 1e3:+.4f} mDU")
+    print(f"    Population-weighted surface O3: {c['exposure_O3_pptv']:+.4f} pptv "
+          f"({c['exposure_O3_ppbv']:+.6f} ppbv); area mean {c['area_mean_O3_pptv']:+.4f} pptv")
+    print(f"    Population-weighted surface PM2.5: {c['exposure_PM_ng_m3']:+.5f} ng/m3; "
+          f"area mean {c['area_mean_PM_ng_m3']:+.5f} ng/m3")
+
+
+def composition_maps(gc, c, out_dir):
+    nox_t = c["f"] * cfg.GC_REF_NOX_KG / 1e3
+    comp.plot_composition_map(
+        gc["grid"], c["dO3_sfc"] * 1e12, "Change in annual-mean surface O$_3$ [pptv]",
+        f"Surface O$_3$ change, G650ER LAX–JMK (BAU, {nox_t:.0f} t NO$_x$/yr)",
+        os.path.join(out_dir, "Ozone.png"))
+    comp.plot_composition_map(
+        gc["grid"], c["dPM_sfc"] * 1e3, "Change in annual-mean surface PM$_{2.5}$ [ng m$^{-3}$]",
+        f"Surface PM$_{{2.5}}$ change, G650ER LAX–JMK (BAU, {nox_t:.0f} t NO$_x$/yr)",
+        os.path.join(out_dir, "PM.png"))
+
+
+# ---------------------------------------------------------------------------
+# Output
+# ---------------------------------------------------------------------------
+def write_numerical(path, label, mission, results):
+    """results: {scenario: {"flight": ..., "composition": ...}}, BAU first."""
     n = cfg.FLIGHTS_PER_YEAR
     lines = [
         f"# QAEI coursework -- {label}",
-        "# Gulfstream G650ER, LAX <-> JMK, "
-        f"{n} flights per year, cruise only (LTO excluded)",
+        f"# Gulfstream G650ER, LAX <-> JMK, {n} flights per year, cruise only (LTO excluded)",
+        "# Each line: [scenario] label = value (units in the label)",
+    ]
+    for name, r in results.items():
+        fl, c = r["flight"], r["composition"]
+        s = cfg.SCENARIOS[name]
+        lines += [
+            "",
+            f"## Scenario {name}: NOx x{s['NOx_factor']}, nvPM x{s['nvPM_factor']}, "
+            f"fuel price x{s['fuel_price_factor']}, sulphur-free = {s['sulphur_free']}",
+            "# Set 1 -- emissions (annual, cruise only)",
+            f"[{name}] annual_cruise_fuel_burn_kg = {fl['fuel_kg'] * n:.6e}",
+            f"[{name}] annual_cruise_CO2_kg = {fl['CO2_kg'] * n:.6e}",
+            f"[{name}] annual_cruise_H2O_kg = {fl['H2O_kg'] * n:.6e}",
+            f"[{name}] annual_cruise_NOx_kg_as_NO2 = {fl['NOx_kg'] * n:.6e}",
+            f"[{name}] annual_cruise_nvPM_mass_kg = {fl['nvPM_mass_kg'] * n:.6e}",
+            f"[{name}] annual_cruise_nvPM_number = {fl['nvPM_number'] * n:.6e}",
+            "# Set 2 -- composition (GEOS-Chem response scaled by f = NOx / 28.1 Gg)",
+            f"[{name}] GC_scale_factor_f = {c['f']:.6f}",
+            f"[{name}] global_O3_burden_change_Tg = {c['dO3_global_Tg']:.6e}",
+            f"[{name}] global_mean_O3_column_change_DU = {c['dO3_column_DU']:.6e}",
+            f"[{name}] pop_weighted_surface_O3_change_ppbv = {c['exposure_O3_ppbv']:.6e}",
+            f"[{name}] pop_weighted_surface_PM25_change_ng_m3 = {c['exposure_PM_ng_m3']:.6e}",
+        ]
+    fl = results["BAU"]["flight"]
+    lines += [
         "",
-        "## Set 1 -- emissions (annual, cruise only)",
-        f"annual_cruise_fuel_burn_kg = {flight['fuel_kg'] * n:.6e}",
-        f"annual_cruise_CO2_kg = {flight['CO2_kg'] * n:.6e}",
-        f"annual_cruise_H2O_kg = {flight['H2O_kg'] * n:.6e}",
-        f"annual_cruise_NOx_kg_as_NO2 = {flight['NOx_kg'] * n:.6e}",
-        f"annual_cruise_nvPM_mass_kg = {flight['nvPM_mass_kg'] * n:.6e}",
-        f"annual_cruise_nvPM_number = {flight['nvPM_number'] * n:.6e}",
-        "",
-        "## Set 1 -- per flight / intermediate values",
+        "## Per flight / intermediate values (BAU)",
         f"great_circle_distance_km = {mission['distance_m'] / 1e3:.2f}",
         f"cruise_altitude_m = {mission['altitude_m']:.0f}",
         f"cruise_time_h = {mission['time_s'] / 3600:.3f}",
-        f"fuel_per_flight_kg = {flight['fuel_kg']:.1f}",
-        f"cruise_EI_NOx_g_per_kg = {flight['EI_NOx_g_kg']:.3f}",
-        f"cruise_EI_nvPM_mass_mg_per_kg = {flight['EI_nvPM_mass_mg_kg']:.2f}",
-        f"cruise_EI_nvPM_number_per_kg = {flight['EI_nvPM_num_per_kg']:.4e}",
+        f"fuel_per_flight_kg = {fl['fuel_kg']:.1f}",
+        f"cruise_EI_NOx_g_per_kg = {fl['EI_NOx_g_kg']:.3f}",
+        f"cruise_EI_nvPM_mass_mg_per_kg = {fl['EI_nvPM_mass_mg_kg']:.2f}",
+        f"cruise_EI_nvPM_number_per_kg = {fl['EI_nvPM_num_per_kg']:.4e}",
         "",
     ]
     with open(path, "w", encoding="utf-8") as f:
@@ -186,22 +263,31 @@ def run(data_dir, out_dir, methods, label):
     os.makedirs(out_dir, exist_ok=True)
     mission = em.cruise_mission()
     footprint = check_inputs(data_dir, mission)
+    gc = comp.load_gc_data(data_dir)
 
-    flight = flight_emissions(mission, methods)
+    # Set 1 -- emissions, per scenario (BAU first)
+    results = {}
+    for name, scenario in cfg.SCENARIOS.items():
+        results[name] = {"flight": flight_emissions(mission, methods, scenario)}
+    print_mission(mission, results["BAU"]["flight"])
+    for name in results:
+        print_emissions(name, results[name]["flight"])
     sensitivity = [flight_emissions(mission, methods, eta=e) for e in cfg.ETA_SENSITIVITY]
-    lto = em.calc_LTO()
-    print_set1(mission, flight, lto, sensitivity)
+    print_lto_and_sensitivity(em.calc_LTO(), sensitivity)
+    grid_annual_fuel(mission, results["BAU"]["flight"], footprint, out_dir)
 
-    n_wp = int(np.ceil(mission["distance_m"] / 1e3 / cfg.WAYPOINT_SPACING_KM)) + 1
-    lat, lon = em.calc_waypoints(*mission["origin"], *mission["destination"], n_wp)
-    fuel_grid, lat_c, lon_c = em.grid_fuel(lat, lon, flight["fuel_kg"] * cfg.FLIGHTS_PER_YEAR)
-    ours = fuel_grid > 0
-    print(f"\n  Gridding: {n_wp} waypoints, {ours.sum()} cells with fuel; LONG.nc has "
-          f"{footprint.sum()} cells, {np.sum(ours & footprint)} in common; "
-          f"max latitude {lat.max():.1f} N")
-    plot_fuelburn(fuel_grid, lat_c, lon_c, mission, os.path.join(out_dir, "Fuelburn.png"))
-    write_numerical(os.path.join(out_dir, "numerical.dat"), label, mission, flight)
-    print(f"  Written: {out_dir}/numerical.dat, {out_dir}/Fuelburn.png")
+    # Set 2 -- composition
+    print("\nSet 2 -- composition")
+    ref = comp.composition_summary(gc, 1.0)
+    print_composition("reference, f = 1 (28.1 Gg NOx)", ref)
+    for name in results:
+        nox_year = results[name]["flight"]["NOx_kg"] * cfg.FLIGHTS_PER_YEAR
+        results[name]["composition"] = comp.composition_summary(gc, comp.scale_factor(nox_year))
+        print_composition(name, results[name]["composition"])
+    composition_maps(gc, results["BAU"]["composition"], out_dir)
+
+    write_numerical(os.path.join(out_dir, "numerical.dat"), label, mission, results)
+    print(f"\n  Written: {out_dir}/numerical.dat, Fuelburn.png, Ozone.png, PM.png, fuel_grid_3d.npz")
 
 
 def main():

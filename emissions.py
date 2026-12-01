@@ -217,14 +217,17 @@ def grid_cell_area_km2(res=cfg.GRID_RES_DEG, radius=cfg.EARTH_RADIUS_M):
     return np.repeat(band[:, None], nlon, axis=1)
 
 
-def grid_fuel(lat, lon, fuel_total_kg, res=cfg.GRID_RES_DEG):
+def grid_fuel(lat, lon, fuel_total_kg, alt_m=None, res=cfg.GRID_RES_DEG,
+              dz=cfg.GRID_DZ_M, zmax=cfg.GRID_ZMAX_M):
     """
     Distribute fuel along a waypoint path onto a global lat-lon grid,
     proportionally to the great-circle length of each segment (uniform burn
     per km, the basic assumption). Each segment is assigned to the cell of its
     midpoint (segments are ~1 km, much smaller than a cell).
     Grid matches data/Emissions/LONG.nc: lat centres -89.5..89.5, lon -179.5..179.5.
-    Returns (fuel_kg [nlat, nlon], lat_centres, lon_centres).
+    alt_m=None -> 2D grid, returns (fuel_kg [nlat, nlon], lat_c, lon_c).
+    alt_m given (scalar or per waypoint, m) -> 3D grid with dz-thick slices
+    from 0 to zmax, returns (fuel_kg [nz, nlat, nlon], z_c, lat_c, lon_c).
     """
     seg_len = great_circle_distance(lat[:-1], lon[:-1], lat[1:], lon[1:])
     # segment midpoints on the sphere: normalised sum of the two unit vectors
@@ -237,11 +240,22 @@ def grid_fuel(lat, lon, fuel_total_kg, res=cfg.GRID_RES_DEG):
     nlat, nlon = int(round(180 / res)), int(round(360 / res))
     i = np.clip(np.floor((mlat + 90.0) / res).astype(int), 0, nlat - 1)
     j = np.floor((mlon + 180.0) / res).astype(int) % nlon
-    fuel = np.zeros((nlat, nlon))
-    np.add.at(fuel, (i, j), fuel_total_kg * seg_len / seg_len.sum())
+    fuel_seg = fuel_total_kg * seg_len / seg_len.sum()
     lat_c = -90.0 + res * (np.arange(nlat) + 0.5)
     lon_c = -180.0 + res * (np.arange(nlon) + 0.5)
-    return fuel, lat_c, lon_c
+    if alt_m is None:
+        fuel = np.zeros((nlat, nlon))
+        np.add.at(fuel, (i, j), fuel_seg)
+        return fuel, lat_c, lon_c
+    # 3D: also bin by altitude (segment altitude = mean of its two waypoints)
+    alt = np.broadcast_to(np.asarray(alt_m, dtype=float), lat.shape)
+    seg_alt = 0.5 * (alt[:-1] + alt[1:])
+    nz = int(round(zmax / dz))
+    k = np.clip(np.floor(seg_alt / dz).astype(int), 0, nz - 1)
+    fuel = np.zeros((nz, nlat, nlon))
+    np.add.at(fuel, (k, i, j), fuel_seg)
+    z_c = dz * (np.arange(nz) + 0.5)
+    return fuel, z_c, lat_c, lon_c
 
 
 # ---------------------------------------------------------------------------
