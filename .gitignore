@@ -1,6 +1,9 @@
 # Données d'entrée (Google Drive du module) : pas sur GitHub
 data/
 
+# Données météo ERA5 téléchargées pour CoCiP (tests/cocip_feasibility.py)
+met_cache/
+
 # Sorties générées par main.py
 Results_Basic/
 Results_Advanced/
