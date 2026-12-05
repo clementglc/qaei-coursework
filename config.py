@@ -9,6 +9,8 @@ Every number used by emissions.py / main.py lives here, with its source.
 "T1" = QAEI Tutorial 1 slides (Dr S. Eastham, 2026), worked "Albion" example.
 """
 
+import os
+
 import numpy as np
 
 # ---------------------------------------------------------------------------
@@ -167,6 +169,33 @@ AGWP100_CO2 = 8.8e-14         # [W m-2 yr kg-1] absolute GWP of CO2 over 100 yr 
 EARTH_AREA_M2 = 4.0 * np.pi * EARTH_RADIUS_M ** 2   # = 5.10e14 m2
 SECONDS_PER_YEAR = 365.25 * 86400.0
 
+# ---------------------------------------------------------------------------
+# Set 3 -- contrails, ADVANCED method ("cocip_sample")
+# CoCiP (pycontrails 0.66.1) run by us on 12 flights (15th of each month 2019,
+# departure as in LONG_MM.npz), ERA5 reanalysis 0.25 deg, 150-250 hPa, regional
+# domain [85N, 140W, 20N, 60E], G650ER/BR725 performance and nvPM EI from set 1,
+# for BAU and SAF (nvPM x 0.5). Pre-computed with tests/cocip_12flights.py (needs
+# ERA5 files from tests/cds_batch_requests.py and ~3 h): main.py only reads
+# the CSV below.
+# Reference: set-1 cruise level (163.7 hPa, 13 056 m ISA); sensitivity: 225 hPa
+# (11 037 m), the level where the same flights do form persistent contrails.
+# Humidity: ExponentialBoostLatitudeCorrectionHumidityScaling = reference
+# ("ref"), none = uncertainty case (choices validated by the user).
+# Annual EF = mean EF of the 12 flights x 730 (return leg = outbound leg).
+# ---------------------------------------------------------------------------
+COCIP_RESULTS_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                  "data_advanced", "cocip_12flights_results.csv")
+COCIP_REFERENCE_ALTITUDE = "set1_163.7hPa"
+COCIP_SENSITIVITY_ALTITUDE = "low_225hPa"
+COCIP_REFERENCE_HUMIDITY = "ref"
+# Monte Carlo on the contrail CO2eq: bootstrap of the 12 flights (meteorology,
+# BAU and SAF of the same day kept together), humidity scaling ref/none with
+# probability 1/2 each, efficacy ~ triangular(0.21, 0.42, 0.63) (+-50 % around
+# Lee et al. 2021; conventional range, no source for the bounds).
+CONTRAIL_EFFICACY_TRIANGULAR = (0.21, 0.42, 0.63)
+MC_SAMPLES = 10_000
+MC_SEED = 42
+
 # Departure time. The specification (Appendix B) says every flight takes off
 # at 09:00 UTC ("not local time!"), the T3 slide says "9 am local", but ALL
 # 365 timestamps in LONG_MM.npz are 01:00 UTC. Nothing is corrected here: the
@@ -258,8 +287,8 @@ SAF_LIFECYCLE_CO2_REDUCTION_SENSITIVITY = [0.0, 0.5, 0.8]
 # O3 and PM2.5 comes only from the 5 % NOx cut.
 # Likewise, the pre-computed contrail data (basic method, set 3) do not respond
 # to nvPM: SAF contrails are kept IDENTICAL to BAU, although -50 % nvPM would
-# reduce ice-crystal numbers and contrail forcing in reality (this is what an
-# advanced contrail method such as CoCiP with SAF nvPM would capture).
+# reduce ice-crystal numbers and contrail forcing in reality. The advanced
+# method (our CoCiP runs) models SAF contrails with nvPM x 0.5.
 # ---------------------------------------------------------------------------
 SCENARIOS = {
     "BAU": {"NOx_factor": 1.00, "nvPM_factor": 1.0, "fuel_price_factor": 1.0, "sulphur_free": False},
@@ -274,9 +303,8 @@ SCENARIOS = {
 METHODS_BASIC = {
     "cruise_fuel": "breguet",       # emissions.CRUISE_FUEL_METHODS
     "nvpm": "eedb_interp",          # emissions.NVPM_METHODS
-    "contrails": "precomputed",     # not implemented yet (set 3)
+    "contrails": "precomputed",     # contrails.CONTRAIL_METHODS (set 3)
 }
-# Advanced method not chosen yet (to agree with the module lead). Set this to a
-# copy of METHODS_BASIC with one entry replaced once it is implemented;
-# None = skip the advanced run.
-METHODS_ADVANCED = None
+# Advanced method: set 3 (contrails) with our own CoCiP runs; sets 1, 2 and 4
+# unchanged. None = skip the advanced run.
+METHODS_ADVANCED = {**METHODS_BASIC, "contrails": "cocip_sample"}

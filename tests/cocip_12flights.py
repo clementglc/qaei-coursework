@@ -8,7 +8,7 @@ ExponentialBoostLatitudeCorrectionHumidityScaling / none) x cruise pressure:
   - 225 hPa (11 037 m): lower altitude, where the 15 Jan test flight forms
     persistent contrails; sensitivity case and closer to the common altitude
     of the pre-computed LONG files (exact altitude of those runs unknown)
-Output: tests/cocip_12flights_results.csv (one row per flight and case), with
+Output: data_advanced/cocip_12flights_results.csv (one row per flight and case), with
 the pre-computed ef of the same day for comparison.
 
 Usage: python tests/cocip_12flights.py data
@@ -30,7 +30,8 @@ from pycontrails.physics import units  # noqa: E402
 
 CRUISE_HPA = {"set1_163.7hPa": 163.7, "low_225hPa": 225.0}
 DAY = 15
-OUT = os.path.join(cf.ROOT, "tests", "cocip_12flights_results.csv")
+# Read by contrails.py (advanced method, config.COCIP_RESULTS_PATH)
+OUT = os.path.join(cf.ROOT, "data_advanced", "cocip_12flights_results.csv")
 
 
 def main(data_dir):
