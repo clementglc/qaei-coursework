@@ -72,11 +72,13 @@ def file_size_mb(paths):
 # ---------------------------------------------------------------------------
 # Flight
 # ---------------------------------------------------------------------------
-def build_flight(data_dir, nvpm_factor=1.0):
-    """LAX -> JMK flight on the LONG_01.npz waypoints with set-1 performance."""
-    npz = np.load(os.path.join(data_dir, "QAEI_Contrails", "LONG_01.npz"))
+def build_flight(data_dir, nvpm_factor=1.0, month=DAY.month, day=DAY.day):
+    """LAX -> JMK flight on the LONG_MM.npz waypoints with set-1 performance,
+    departing at the time given in that file for this day (01:00 UTC)."""
+    npz = np.load(os.path.join(data_dir, "QAEI_Contrails", f"LONG_{month:02d}.npz"))
     lon, lat = npz["waypoints"][:, 0], npz["waypoints"][:, 1]
-    t0 = pd.Timestamp(npz["time"][DAY.day - 1])                 # 2019-01-15 01:00 UTC
+    t0 = pd.Timestamp(npz["time"][day - 1])
+    assert t0.month == month and t0.day == day, t0
 
     mission = em.cruise_mission()
     fuel = em.cruise_fuel(mission, method="breguet")
@@ -101,13 +103,13 @@ def build_flight(data_dir, nvpm_factor=1.0):
             "nvpm_ei_n": np.full(n, nvpm_ei_n * nvpm_factor),
             "true_airspeed": np.full(n, mission["V_m_s"]),
         },
-        attrs={"flight_id": f"LAX-JMK-{DAY:%Y%m%d}", "aircraft_type": AIRCRAFT_TYPE,
+        attrs={"flight_id": f"LAX-JMK-{t0:%Y%m%d}", "aircraft_type": AIRCRAFT_TYPE,
                "engine_uid": ENGINE_UID, "wingspan": 30.35, "n_engine": cfg.N_ENGINES},
     )
     info = {"t0": t0, "t_end": t0 + pd.Timedelta(seconds=t_s[-1]), "fuel_kg": fuel,
             "nvpm_ei_n": nvpm_ei_n * nvpm_factor, "distance_km": s[-1] / 1e3,
             "file_distance_km": float(npz["distance_in_km"]),
-            "file_ef_J": float(npz["ef"][DAY.day - 1])}
+            "file_ef_J": float(npz["ef"][day - 1])}
     return fl, info
 
 
@@ -136,14 +138,45 @@ def cds_download(client, dataset, variables, date, hours, levels, path):
     return time.time() - t0, False
 
 
+def grouped_files(month):
+    """Files from tests/cds_batch_requests.py (15-16 of each month, 00-23 h):
+    pressure levels in 2-month files, single levels in one 12-month file."""
+    m0 = month if month % 2 else month - 1
+    pl = os.path.join(MET_CACHE, f"era5_pl_2019_m{m0:02d}-{m0 + 1:02d}_d15-16.nc")
+    sl = os.path.join(MET_CACHE, "era5_sl_2019_m01-12_d15-16.nc")
+    return pl, sl
+
+
+def _time_slice(ds, t0, t1):
+    tname = "valid_time" if "valid_time" in ds.dims else "time"
+    return ds.sel({tname: slice(t0, t1)})
+
+
 def load_met(t_start, t_end):
-    import cdsapi
     os.makedirs(MET_CACHE, exist_ok=True)
     days, times = hours_by_day(t_start, t_end)
     tlims = (times[0].to_pydatetime(), times[-1].to_pydatetime())
     era5_pl = ERA5(time=tlims, variables=Cocip.met_variables + Cocip.optional_met_variables,
                    pressure_levels=PRESSURE_LEVELS, cachestore=None)
     era5_sl = ERA5(time=tlims, variables=Cocip.rad_variables, cachestore=None)
+
+    # Preferred source: the grouped files already downloaded (no CDS request)
+    pl_file, sl_file = grouped_files(t_start.month)
+    if os.path.exists(pl_file) and os.path.exists(sl_file):
+        print(f"  using grouped files {os.path.basename(pl_file)}, {os.path.basename(sl_file)}")
+        ds_pl = _time_slice(xr.open_dataset(pl_file, engine="netcdf4"), times[0], times[-1])
+        ds_sl = _time_slice(xr.open_dataset(sl_file, engine="netcdf4"), times[0], times[-1])
+        tname = "valid_time" if "valid_time" in ds_pl.dims else "time"
+        if ds_pl.sizes[tname] != len(times) or ds_sl.sizes[tname] != len(times):
+            raise ValueError(f"grouped files have {ds_pl.sizes[tname]} / {ds_sl.sizes[tname]} "
+                             f"timesteps, {len(times)} needed")
+        met = era5_pl.open_metdataset(dataset=ds_pl)
+        rad = era5_sl.open_metdataset(dataset=ds_sl)
+        return met, rad, {"pl_files": [pl_file], "sl_files": [sl_file], "log": [],
+                          "n_hours": len(times), "ds_pl": ds_pl, "ds_sl": ds_sl}
+
+    # Fallback: one regional CDS request per day (slow when the CDS queue is full)
+    import cdsapi
     client = cdsapi.Client()
     area_tag = "_".join(str(a) for a in AREA)
     pl_files, sl_files, log = [], [], []
@@ -197,6 +230,11 @@ def run_cocip(met, rad, flight, humidity_scaling):
         np.zeros(len(df), bool)
     sac = df["sac"].fillna(0).to_numpy() > 0 if "sac" in df else np.zeros(len(df), bool)
     ef = df["ef"].fillna(0.0).to_numpy()
+    # NB: pycontrails "persistent_1" only means that ice survives the wake-vortex
+    # phase (iwc_1 > 0, any RHi > 0, contrail_properties.initial_persistent);
+    # contrails that then live at least one 30-min step have contrail_age > 0.
+    lived = (df["contrail_age"] > pd.Timedelta(0)).to_numpy() if "contrail_age" in df else \
+        np.zeros(len(df), bool)
     c = cocip.contrail
     edge = None
     if c is not None and len(c):
@@ -207,7 +245,8 @@ def run_cocip(met, rad, flight, humidity_scaling):
         "compute_s": dt,
         "ef_total_J": float(ef.sum()),
         "sac_km": float(np.nansum(seg_len[sac]) / 1e3),
-        "persistent_km": float(np.nansum(seg_len[persistent]) / 1e3),
+        "persistent_km": float(np.nansum(seg_len[persistent]) / 1e3),   # survives wake vortex
+        "lived_km": float(np.nansum(seg_len[lived]) / 1e3),             # contrail_age > 0
         "max_age_h": float(c["age"].max() / np.timedelta64(1, "h")) if c is not None and len(c)
         and "age" in c else 0.0,
         "contrail_lon_range": (float(c["longitude"].min()), float(c["longitude"].max()))
