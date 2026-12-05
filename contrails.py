@@ -12,6 +12,7 @@ The method is selected by name through CONTRAIL_METHODS (end of file).
 import os
 
 import numpy as np
+import pandas as pd
 import matplotlib.pyplot as plt
 
 import config as cfg
@@ -98,6 +99,83 @@ def contrail_impact_precomputed(contrail_data, distance_km, flights_per_year=cfg
     }
 
 
+# ---------------------------------------------------------------------------
+# Advanced method: our CoCiP runs on 12 flights (see config.py, set 3 advanced)
+# ---------------------------------------------------------------------------
+def load_cocip_results(path=cfg.COCIP_RESULTS_PATH):
+    """CSV written by tests/cocip_12flights.py: one row per flight (month) and
+    case (altitude, scenario, humidity_scaling), EF in ef_total_J."""
+    return pd.read_csv(path)
+
+
+def _cocip_ef(cocip_df, scenario, altitude, humidity):
+    sel = cocip_df[(cocip_df["scenario"] == scenario) & (cocip_df["altitude"] == altitude)
+                   & (cocip_df["humidity_scaling"] == humidity)].sort_values("month")
+    if len(sel) != 12:
+        raise ValueError(f"expected 12 CoCiP flights for {scenario}/{altitude}/{humidity}, "
+                         f"got {len(sel)}")
+    return sel["ef_total_J"].to_numpy(), sel
+
+
+def contrail_impact_cocip(cocip_df, distance_km, scenario="BAU",
+                          altitude=cfg.COCIP_REFERENCE_ALTITUDE,
+                          humidity=cfg.COCIP_REFERENCE_HUMIDITY,
+                          flights_per_year=cfg.FLIGHTS_PER_YEAR):
+    """
+    Advanced method: mean EF per km of our 12 CoCiP flights (on the route of
+    the LONG files, distance_in_km), applied to our route distance and to every
+    flight of the year -- same scaling as the basic method, but with the
+    G650ER/BR725 at its own cruise level and SAF nvPM.
+    """
+    ef, sel = _cocip_ef(cocip_df, scenario, altitude, humidity)
+    ef_per_km = ef / cfg.CONTRAIL_FILE_DISTANCE_KM
+    annual_ef = ef_per_km.mean() * distance_km * flights_per_year
+    return {
+        "method": "cocip_sample", "scenario": scenario, "altitude": altitude,
+        "humidity_scaling": humidity,
+        "n_flights_simulated": len(ef),
+        "mean_ef_per_flight_J": ef.mean(),
+        "median_ef_per_flight_J": np.median(ef),
+        "mean_ef_per_km_J": ef_per_km.mean(),
+        "annual_ef_J": annual_ef,
+        "annual_co2eq_t": ef_to_co2eq_kg(annual_ef) / 1e3,
+        "pct_warming": 100.0 * np.mean(ef > 0),
+        "pct_cooling": 100.0 * np.mean(ef < 0),
+        "pct_zero": 100.0 * np.mean(ef == 0),
+        "lived_km_mean": sel["lived_km"].mean() if "lived_km" in sel else np.nan,
+        "file_mean_ef_same_days_J": sel["file_ef_J"].mean(),
+    }
+
+
+def contrail_monte_carlo(cocip_df, distance_km, altitude, n=cfg.MC_SAMPLES, seed=cfg.MC_SEED,
+                         flights_per_year=cfg.FLIGHTS_PER_YEAR):
+    """
+    Monte Carlo on the annual contrail CO2eq [t] for BAU, SAF and avoided:
+      - meteorology: bootstrap of the 12 flights (BAU and SAF of the same day
+        drawn together);
+      - humidity scaling: ref or none, probability 1/2 each;
+      - efficacy: triangular(config.CONTRAIL_EFFICACY_TRIANGULAR).
+    Returns the samples and their 5th / 50th / 95th percentiles.
+    """
+    rng = np.random.default_rng(seed)
+    ef = {(s, h): _cocip_ef(cocip_df, s, altitude, h)[0]
+          for s in ("BAU", "SAF") for h in ("ref", "none")}
+    idx = rng.integers(0, 12, size=(n, 12))
+    use_ref = rng.random(n) < 0.5
+    eff = rng.triangular(*cfg.CONTRAIL_EFFICACY_TRIANGULAR, n)
+    scale = distance_km / cfg.CONTRAIL_FILE_DISTANCE_KM * flights_per_year
+    k = eff / (cfg.AGWP100_CO2 * cfg.EARTH_AREA_M2 * cfg.SECONDS_PER_YEAR) / 1e3   # t per J
+    out = {}
+    for s in ("BAU", "SAF"):
+        mean_ef = np.where(use_ref, ef[(s, "ref")][idx].mean(axis=1),
+                           ef[(s, "none")][idx].mean(axis=1))
+        out[f"{s}_t"] = mean_ef * scale * k
+    out["avoided_t"] = out["BAU_t"] - out["SAF_t"]
+    pct = {key: np.percentile(v, [5, 50, 95]) for key, v in out.items()}
+    return {"altitude": altitude, "n": n, "samples": out, "percentiles": pct,
+            "efficacy": eff, "use_ref": use_ref}
+
+
 def contrail_impact(contrail_data, distance_km, method="precomputed", **kwargs):
     """Annual contrail forcing and CO2eq with the selected method."""
     return CONTRAIL_METHODS[method](contrail_data, distance_km, **kwargs)
@@ -180,10 +258,59 @@ def plot_hist(contrail_data, impact, path):
     plt.close(fig)
 
 
+SAF_COLOR = "#2a9d8f"
+
+
+def plot_cocip_comparison(cocip_df, path, humidity=cfg.COCIP_REFERENCE_HUMIDITY):
+    """EF of the same 12 flights (15th of each month): pre-computed LONG files
+    vs our CoCiP runs at 225 hPa (BAU, SAF) and at the set-1 level 163.7 hPa."""
+    x = np.arange(1, 13)
+    ef_bau_lo, sel = _cocip_ef(cocip_df, "BAU", cfg.COCIP_SENSITIVITY_ALTITUDE, humidity)
+    ef_saf_lo, _ = _cocip_ef(cocip_df, "SAF", cfg.COCIP_SENSITIVITY_ALTITUDE, humidity)
+    ef_bau_ref, _ = _cocip_ef(cocip_df, "BAU", cfg.COCIP_REFERENCE_ALTITUDE, humidity)
+    fig, ax = plt.subplots(figsize=(9, 4.8))
+    _style(ax)
+    ax.axhline(0, color=MUTED, linewidth=0.8)
+    ax.plot(x, sel["file_ef_J"] / 1e15, "o", mfc="white", mec=INK, mew=1.5, ms=8,
+            label="Pre-computed LONG files (basic method)")
+    ax.plot(x - 0.12, ef_bau_lo / 1e15, "o", color=WARM, ms=8,
+            label="Our CoCiP, 225 hPa, BAU (sensitivity)")
+    ax.plot(x + 0.12, ef_saf_lo / 1e15, "D", color=SAF_COLOR, ms=7,
+            label="Our CoCiP, 225 hPa, SAF nvPM −50 %")
+    ax.plot(x, ef_bau_ref / 1e15, "s", color=MUTED, ms=7,
+            label="Our CoCiP, 163.7 hPa (set-1 cruise), BAU and SAF")
+    ax.set_xticks(x, MONTH_NAMES)
+    ax.set_ylabel("Contrail energy forcing per flight [10$^{15}$ J]", color=INK)
+    ax.set_title("Contrail energy forcing, LAX → JMK on the 15th of each month 2019 "
+                 f"(ERA5, humidity scaling: {humidity})", fontsize=10.5, color=INK)
+    ax.legend(frameon=False, loc="upper left", fontsize=9)
+    fig.savefig(path, dpi=200, bbox_inches="tight")
+    plt.close(fig)
+
+
+def plot_monte_carlo(mc, path):
+    """Distribution of the annual contrail CO2eq avoided by SAF (Monte Carlo)."""
+    a = mc["samples"]["avoided_t"] / 1e3
+    p5, p50, p95 = mc["percentiles"]["avoided_t"] / 1e3
+    fig, ax = plt.subplots(figsize=(8, 4.4))
+    _style(ax)
+    ax.hist(a, bins=50, color=SAF_COLOR, edgecolor="white", linewidth=0.5)
+    for v, ls, lab in ((p50, "--", f"Median {p50:,.1f} kt"),
+                       (p5, ":", f"5–95 %: {p5:,.1f} to {p95:,.1f} kt"), (p95, ":", None)):
+        ax.axvline(v, color=INK, linestyle=ls, linewidth=1.2, label=lab)
+    ax.set_xlabel("Contrail CO$_2$eq avoided by SAF [kt yr$^{-1}$]", color=INK)
+    ax.set_ylabel(f"Samples (of {mc['n']:,})", color=INK)
+    ax.set_title(f"Monte Carlo, CoCiP at {mc['altitude']}: weather (bootstrap of 12 flights), "
+                 "humidity scaling, efficacy", fontsize=10, color=INK)
+    ax.legend(frameon=False)
+    fig.savefig(path, dpi=200, bbox_inches="tight")
+    plt.close(fig)
+
+
 # ---------------------------------------------------------------------------
 # Method registry (basic / advanced)
 # ---------------------------------------------------------------------------
 CONTRAIL_METHODS = {
-    "precomputed": contrail_impact_precomputed,
-    # "cocip": ...   (advanced, set 3)
+    "precomputed": contrail_impact_precomputed,     # basic: contrail_data = load_contrails()
+    "cocip_sample": contrail_impact_cocip,          # advanced: contrail_data = load_cocip_results()
 }
