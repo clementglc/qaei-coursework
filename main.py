@@ -396,6 +396,12 @@ def write_numerical(path, label, mission, results, extra=None):
             f"SAF_fuel_surcharge_USD2024 = {b['fuel_surcharge_usd']:.6e}",
             f"SAF_net_balance_USD2024 = {b['net_benefit_usd']:.6e}",
         ]
+        if "lifecycle" in extra:
+            lines += ["# Sensitivity (not in the specification): SAF also cuts the CO2 climate "
+                      "damage by a life-cycle reduction R"]
+            for red, s in extra["lifecycle"].items():
+                lines += [f"lifecycle_R{100 * red:.0f}pct_SAF_net_balance_USD2024 = "
+                          f"{s['net_benefit_usd']:.6e}"]
     if advanced:
         alt = extra["contrails_sens"]["BAU"]["altitude"]
         lines += ["", f"## Advanced method -- sensitivity: contrails at {alt} instead of the "
@@ -410,7 +416,11 @@ def write_numerical(path, label, mission, results, extra=None):
             ]
         bs = extra["balance_sens"]
         lines += [f"sens_SAF_avoided_damages_USD2024 = {bs['avoided_damages_usd']:.6e}",
-                  f"sens_SAF_net_balance_USD2024 = {bs['net_benefit_usd']:.6e}",
+                  f"sens_SAF_net_balance_USD2024 = {bs['net_benefit_usd']:.6e}"]
+        for red, s in extra.get("lifecycle_sens", {}).items():
+            lines += [f"sens_lifecycle_R{100 * red:.0f}pct_SAF_net_balance_USD2024 = "
+                      f"{s['net_benefit_usd']:.6e}"]
+        lines += [
                   "", "## Advanced method -- Monte Carlo on contrail CO2eq [t/yr]: bootstrap of "
                       "the sampled flights, humidity scaling ref/none (1/2 each), efficacy "
                       f"triangular{cfg.CONTRAIL_EFFICACY_TRIANGULAR}; p05 / p50 / p95"]
@@ -551,16 +561,27 @@ def run(data_dir, out_dir, methods, label):
               f"avoided {bs['avoided_damages_usd'] / 1e6:+.3f}, "
               f"net balance {bs['net_benefit_usd'] / 1e6:+.3f} M USD/yr")
     print("  Sensitivity, SAF life-cycle CO2 reduction (not in the specification):")
+    extra["lifecycle"] = {}
     for red in cfg.SAF_LIFECYCLE_CO2_REDUCTION_SENSITIVITY:
         s = imp.saf_balance_lifecycle_co2(val_bau, val_saf, red)
-        print(f"    {100 * red:3.0f} %: avoided {s['avoided_damages_usd'] / 1e6:+.3f}, "
-              f"net balance {s['net_benefit_usd'] / 1e6:+.3f} M USD/yr")
+        extra["lifecycle"][red] = s
+        line = (f"    {100 * red:3.0f} %: avoided {s['avoided_damages_usd'] / 1e6:+.3f}, "
+                f"net balance {s['net_benefit_usd'] / 1e6:+.3f} M USD/yr")
+        if "impacts_sens" in extra:
+            # combined: life-cycle CO2 credit AND contrails at the sensitivity level
+            sc = imp.saf_balance_lifecycle_co2(extra["impacts_sens"]["BAU"]["valuation"],
+                                               extra["impacts_sens"]["SAF"]["valuation"], red)
+            extra.setdefault("lifecycle_sens", {})[red] = sc
+            line += (f" | with contrails at {cfg.COCIP_SENSITIVITY_HPA:g} hPa: avoided "
+                     f"{sc['avoided_damages_usd'] / 1e6:+.3f}, net balance "
+                     f"{sc['net_benefit_usd'] / 1e6:+.3f}")
+        print(line)
 
     write_numerical(os.path.join(out_dir, "numerical.dat"), label, mission, results, extra)
     print(f"\n  Written: {out_dir}/numerical.dat, Fuelburn.png, Ozone.png, PM.png, "
           f"contrails_monthly.png, contrails_hist.png, fuel_grid_3d.npz"
           + (", contrails_cocip_vs_files.png, contrails_saf_monte_carlo.png, contrails_altitude.png"
-             if extra else ""))
+             if "contrails_sens" in extra else ""))
 
 
 def main():
