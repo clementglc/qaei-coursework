@@ -180,7 +180,7 @@ SECONDS_PER_YEAR = 365.25 * 86400.0
 # Reference: set-1 cruise level (163.7 hPa, 13 056 m ISA); sensitivity: 225 hPa
 # (11 037 m), plus an altitude table 250 -> 163.7 hPa.
 # Humidity: ExponentialBoostLatitudeCorrectionHumidityScaling = reference
-# ("ref"), none = uncertainty case (choices validated by the user).
+# ("ref"), none = uncertainty case (see report).
 # Annual EF = mean EF per km of the sample x route distance x 730.
 # ---------------------------------------------------------------------------
 # Updated 2026-12-06: larger sample and altitude sensitivity. CSV files written
@@ -198,7 +198,7 @@ COCIP_FILES = {"day15": "cocip_altitude_sensitivity_day15.csv",
                "day16": "cocip_altitude_sensitivity_day16.csv",
                "weekly": "cocip_52flights_results.csv"}
 COCIP_REFERENCE_HPA = 163.7          # set-1 cruise level of the G650ER (13 056 m ISA)
-COCIP_SENSITIVITY_HPA = 225.0        # set-4 sensitivity (choice validated by the user)
+COCIP_SENSITIVITY_HPA = 225.0        # set-4 sensitivity (FL362)
 COCIP_ALTITUDE_LEVELS_HPA = (250.0, 225.0, 200.0, 180.0, 163.7)
 COCIP_REFERENCE_HUMIDITY = "ref"
 # Monte Carlo on the contrail CO2eq: bootstrap of the flights (meteorology,

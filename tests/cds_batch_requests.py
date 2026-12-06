@@ -11,7 +11,7 @@ Usage:
     python tests/cds_batch_requests.py --status
     python tests/cds_batch_requests.py --download
 
-The CDS key is read from ~/.cdsapirc (written by the user) and never printed.
+The CDS key is read from ~/.cdsapirc (personal key, not in the repository) and never printed.
 """
 import json
 import os

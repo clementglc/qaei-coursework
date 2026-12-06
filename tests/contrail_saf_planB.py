@@ -4,7 +4,7 @@ LONG files by a literature reduction factor for -50 % nvPM, with a Monte Carlo
 on the factor, the contrail efficacy and the flight-to-flight variability.
 
 Literature points (reduction of soot / ice-crystal number -> reduction of
-contrail cirrus RF), as given by the user, NOT checked against the papers:
+contrail cirrus RF), values to be checked against the papers:
     CoCiP, Rubin-Zuzic et al. (2025): -90 % -> -60 %
     GCM,   Burkhardt et al. (2018):   -80 % -> -50 %
 Each point is interpolated to x = -50 % with two forms:
@@ -17,7 +17,7 @@ Assumptions (to state in the report):
   - -50 % nvPM EI -> -50 % initial ice crystals (soot-rich regime: EI ~1.4e15 /kg)
   - the same relative reduction applies to the NET EF of every flight (warming
     and cooling flights alike), since the literature values are for net RF
-Monte Carlo (choices validated by the user, 2026-12-01):
+Monte Carlo (2026-12-01):
   - reduction factor ~ U(min, max) of the 4 interpolated values
   - efficacy ~ triangular(0.21, 0.42, 0.63) (+-50 % around Lee et al. 2021,
     a conventional range, no source for the bounds), same draw for BAU and SAF
