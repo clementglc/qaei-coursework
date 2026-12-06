@@ -9,8 +9,9 @@ path/to/data must contain Emissions/, GC_Output/ and QAEI_Contrails/.
 Runs every set for every scenario (BAU, then SAF) with the basic methods into
 Results_Basic/, then with config.METHODS_ADVANCED into Results_Advanced/.
 
-Advanced method: set 3 (contrails) from our own CoCiP runs (pre-computed in
-data_advanced/cocip_12flights_results.csv by tests/cocip_12flights.py).
+Advanced method: set 3 (contrails) from our own CoCiP runs, pre-computed in
+data_advanced/ by tests/cocip_altitude_sensitivity.py (15th and 16th of each
+month, 250 -> 163.7 hPa) and tests/cocip_52flights.py (weekly flights).
 """
 
 import os
@@ -237,18 +238,29 @@ def print_contrails(cdata, dep, stats, impact):
 
 
 
-def print_contrails_cocip(results, sens, mc):
+def print_contrails_cocip(results, sens, mc, table):
     """Advanced method: our CoCiP runs (reference level + sensitivity)."""
-    print(f"\n  Advanced method (CoCiP, 12 flights, 15th of each month 2019, ERA5, "
-          f"humidity scaling '{cfg.COCIP_REFERENCE_HUMIDITY}'):")
-    for label, imps in (("reference " + cfg.COCIP_REFERENCE_ALTITUDE, {n: r["contrails"]
-                                                                      for n, r in results.items()}),
-                        ("sensitivity " + cfg.COCIP_SENSITIVITY_ALTITUDE, sens)):
+    print(f"\n  Advanced method (CoCiP, ERA5 2019, humidity scaling "
+          f"'{cfg.COCIP_REFERENCE_HUMIDITY}'):")
+    for label, imps in (("reference " + results["BAU"]["contrails"]["altitude"],
+                         {n: r["contrails"] for n, r in results.items()}),
+                        ("sensitivity " + sens["BAU"]["altitude"], sens)):
         for name, c in imps.items():
-            print(f"    [{name}] {label}: mean EF {c['mean_ef_per_flight_J']:+.3e} J/flight "
+            print(f"    [{name}] {label}, {c['n_flights_simulated']} flights ({c['sources']}): "
+                  f"mean EF {c['mean_ef_per_flight_J']:+.3e} J/flight "
                   f"(LONG files, same days: {c['file_mean_ef_same_days_J']:+.3e}); "
                   f"{c['pct_warming']:.0f} % warming / {c['pct_cooling']:.0f} % cooling / "
-                  f"{c['pct_zero']:.0f} % zero; annual {c['annual_co2eq_t']:,.0f} t CO2eq")
+                  f"{c['pct_zero']:.0f} % zero; persistent contrails on {c['n_flights_persistent']} "
+                  f"flights (95 % upper bound {c['pct_persistent_upper95']:.1f} %); "
+                  f"annual {c['annual_co2eq_t']:,.0f} t CO2eq")
+    print("    Altitude table (15th of each month), t CO2eq/yr [ref scaling; none]:")
+    for _, r in table.iterrows():
+        print(f"      {r['pressure_hPa']:5.1f} hPa (FL{r['flight_level']:.0f}): persistent "
+              f"{r['n_persistent']:.0f}/{r['n_flights']:.0f}, BAU {r['BAU_ref_tCO2eq']:,.0f} "
+              f"[{r['BAU_none_tCO2eq']:,.0f}], SAF {r['SAF_ref_tCO2eq']:,.0f} "
+              f"[{r['SAF_none_tCO2eq']:,.0f}], SAF change {r['SAF_change_ref_pct']:+.0f} % "
+              f"[{r['SAF_change_none_pct']:+.0f} %], vs files x{r['ratio_to_files']:.2f} "
+              f"(r = {r['corr_with_files']:.2f})")
     for alt, m in mc.items():
         p = m["percentiles"]
         print(f"    Monte Carlo {alt} ({m['n']} samples), t CO2eq/yr, median [5-95 %]: "
@@ -328,9 +340,9 @@ def write_numerical(path, label, mission, results, extra=None):
         ]
         ct = r["contrails"]
         if advanced:
-            lines += [f"# Set 3 -- contrails, ADVANCED: our CoCiP runs, 12 flights (15th of each "
-                      f"month 2019, ERA5), cruise level {ct['altitude']}, humidity scaling "
-                      f"'{ct['humidity_scaling']}'; % of flights over these 12 flights"]
+            lines += [f"# Set 3 -- contrails, ADVANCED: our CoCiP runs, {ct['n_flights_simulated']} "
+                      f"flights of 2019 ({ct['sources']}; ERA5), cruise level {ct['altitude']}, "
+                      f"humidity scaling '{ct['humidity_scaling']}'; % of flights over this sample"]
         else:
             lines += ["# Set 3 -- contrails (pre-computed pyContrails data, 2019 meteorology)"]
             if name != "BAU":
@@ -344,6 +356,12 @@ def write_numerical(path, label, mission, results, extra=None):
             f"[{name}] contrail_annual_energy_forcing_J = {ct['annual_ef_J']:.6e}",
             f"[{name}] contrail_mean_energy_forcing_per_km_J = {ct['mean_ef_per_km_J']:.6e}",
         ]
+        if advanced:
+            lines += [f"[{name}] contrail_flights_simulated = {ct['n_flights_simulated']}",
+                      f"[{name}] contrail_flights_with_persistent_contrails = "
+                      f"{ct['n_flights_persistent']}",
+                      f"[{name}] contrail_persistent_frequency_upper95_pct = "
+                      f"{ct['pct_persistent_upper95']:.2f}"]
         m, cl = r["impacts"]["mortality"], r["impacts"]["climate"]
         v, ind = r["impacts"]["valuation"], r["impacts"]["indicators"]
         lines += [
@@ -379,9 +397,9 @@ def write_numerical(path, label, mission, results, extra=None):
             f"SAF_net_balance_USD2024 = {b['net_benefit_usd']:.6e}",
         ]
     if advanced:
-        alt = cfg.COCIP_SENSITIVITY_ALTITUDE
+        alt = extra["contrails_sens"]["BAU"]["altitude"]
         lines += ["", f"## Advanced method -- sensitivity: contrails at {alt} instead of the "
-                      f"set-1 cruise level (same flights, same humidity scaling)"]
+                      f"set-1 cruise level (15th of each month, same humidity scaling)"]
         for name, ct in extra["contrails_sens"].items():
             v = extra["impacts_sens"][name]["valuation"]
             lines += [
@@ -394,11 +412,25 @@ def write_numerical(path, label, mission, results, extra=None):
         lines += [f"sens_SAF_avoided_damages_USD2024 = {bs['avoided_damages_usd']:.6e}",
                   f"sens_SAF_net_balance_USD2024 = {bs['net_benefit_usd']:.6e}",
                   "", "## Advanced method -- Monte Carlo on contrail CO2eq [t/yr]: bootstrap of "
-                      "the 12 flights, humidity scaling ref/none (1/2 each), efficacy "
+                      "the sampled flights, humidity scaling ref/none (1/2 each), efficacy "
                       f"triangular{cfg.CONTRAIL_EFFICACY_TRIANGULAR}; p05 / p50 / p95"]
         for a, m in extra["mc"].items():
+            lines += [f"MC_{a}_flights = {m['n_flights']}"]
             for key, p in m["percentiles"].items():
                 lines += [f"MC_{a}_{key}CO2eq = {p[0]:.4e} / {p[1]:.4e} / {p[2]:.4e}"]
+        lines += ["", "## Advanced method -- altitude table (15th of each month, 12 flights); "
+                      "contrail CO2eq in t/yr, ref humidity scaling [none in brackets]"]
+        for _, r in extra["altitude_table"].iterrows():
+            tag = f"alt_{r['pressure_hPa']:g}hPa"
+            lines += [f"{tag}_flight_level = {r['flight_level']:.0f}",
+                      f"{tag}_flights_with_persistent_contrails = {r['n_persistent']:.0f} / "
+                      f"{r['n_flights']:.0f}",
+                      f"{tag}_BAU_tCO2eq = {r['BAU_ref_tCO2eq']:.4e} [{r['BAU_none_tCO2eq']:.4e}]",
+                      f"{tag}_SAF_tCO2eq = {r['SAF_ref_tCO2eq']:.4e} [{r['SAF_none_tCO2eq']:.4e}]",
+                      f"{tag}_SAF_change_pct = {r['SAF_change_ref_pct']:.1f} "
+                      f"[{r['SAF_change_none_pct']:.1f}]",
+                      f"{tag}_EF_ratio_to_LONG_files = {r['ratio_to_files']:.3f}",
+                      f"{tag}_EF_correlation_with_LONG_files = {r['corr_with_files']:.3f}"]
         cb = extra["contrails_basic"]
         lines += ["", "## Basic method for comparison (pre-computed LONG files, 365 flights)",
                   f"basic_contrail_climate_impact_tCO2eq = {cb['annual_co2eq_t']:.6e}",
@@ -473,15 +505,18 @@ def run(data_dir, out_dir, methods, label):
                 cocip, distance_km, method=methods["contrails"], scenario=name)
         extra["contrails_sens"] = {
             name: con.contrail_impact(cocip, distance_km, method=methods["contrails"],
-                                      scenario=name, altitude=cfg.COCIP_SENSITIVITY_ALTITUDE)
+                                      scenario=name, pressure_hPa=cfg.COCIP_SENSITIVITY_HPA)
             for name in results}
-        extra["mc"] = {alt: con.contrail_monte_carlo(cocip, distance_km, alt)
-                       for alt in (cfg.COCIP_REFERENCE_ALTITUDE, cfg.COCIP_SENSITIVITY_ALTITUDE)}
+        extra["mc"] = {f"{p:g}hPa": con.contrail_monte_carlo(cocip, distance_km, p)
+                       for p in (cfg.COCIP_REFERENCE_HPA, cfg.COCIP_SENSITIVITY_HPA)}
+        extra["altitude_table"] = con.altitude_table(cocip, distance_km)
         extra["contrails_basic"] = impact
-        print_contrails_cocip(results, extra["contrails_sens"], extra["mc"])
+        print_contrails_cocip(results, extra["contrails_sens"], extra["mc"], extra["altitude_table"])
         con.plot_cocip_comparison(cocip, os.path.join(out_dir, "contrails_cocip_vs_files.png"))
-        con.plot_monte_carlo(extra["mc"][cfg.COCIP_SENSITIVITY_ALTITUDE],
+        con.plot_monte_carlo(extra["mc"][f"{cfg.COCIP_SENSITIVITY_HPA:g}hPa"],
                              os.path.join(out_dir, "contrails_saf_monte_carlo.png"))
+        con.plot_altitude(extra["altitude_table"], impact["annual_co2eq_t"],
+                          os.path.join(out_dir, "contrails_altitude.png"))
 
     # Set 4 -- impacts
     print("\nSet 4 -- impacts")
@@ -510,7 +545,7 @@ def run(data_dir, out_dir, methods, label):
         extra["balance_sens"] = imp.saf_balance(sens_imp["BAU"]["valuation"],
                                                 sens_imp["SAF"]["valuation"])
         bs = extra["balance_sens"]
-        print(f"  Sensitivity, contrails at {cfg.COCIP_SENSITIVITY_ALTITUDE}: damages BAU "
+        print(f"  Sensitivity, contrails at {cfg.COCIP_SENSITIVITY_HPA:g} hPa: damages BAU "
               f"{sens_imp['BAU']['valuation']['damages_total_usd'] / 1e6:.2f}, SAF "
               f"{sens_imp['SAF']['valuation']['damages_total_usd'] / 1e6:.2f} M USD/yr; SAF "
               f"avoided {bs['avoided_damages_usd'] / 1e6:+.3f}, "
@@ -524,7 +559,8 @@ def run(data_dir, out_dir, methods, label):
     write_numerical(os.path.join(out_dir, "numerical.dat"), label, mission, results, extra)
     print(f"\n  Written: {out_dir}/numerical.dat, Fuelburn.png, Ozone.png, PM.png, "
           f"contrails_monthly.png, contrails_hist.png, fuel_grid_3d.npz"
-          + (", contrails_cocip_vs_files.png, contrails_saf_monte_carlo.png" if extra else ""))
+          + (", contrails_cocip_vs_files.png, contrails_saf_monte_carlo.png, contrails_altitude.png"
+             if extra else ""))
 
 
 def main():

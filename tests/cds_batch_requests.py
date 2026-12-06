@@ -61,6 +61,13 @@ REQUESTS = {
     for p in PL_MONTH_PAIRS
 }
 REQUESTS["sl_2019_m01-12_d15-16"] = ("reanalysis-era5-single-levels", request(SL_VARS))
+# Added 2026-12-05: 300 hPa level, so that CoCiP can run at 250 hPa (FL340).
+# CoCiP reads the met a few hundred metres below the flight level (wake-vortex
+# sinking): with a 250 hPa floor, a flight at 245 hPa loses all its contrails
+# (NaN after the wake vortex, EF = 0 without any error). One level, 12 months:
+# 4 608 fields, cost 55 296 < 60 000, so one request.
+REQUESTS["pl300_2019_m01-12_d15-16"] = ("reanalysis-era5-pressure-levels",
+                                        request(PL_VARS, ["300"]))
 
 
 def make_client():
@@ -137,7 +144,7 @@ def run_sequential():
     jobs = load_jobs()
     jobs.setdefault(TEST_JOB[0], TEST_JOB[1])
     lock = threading.Lock()
-    pl = [TEST_JOB[0]] + [n for n in REQUESTS if n.startswith("pl_")]
+    pl = [TEST_JOB[0]] + [n for n in REQUESTS if n.startswith("pl")]
     sl = [n for n in REQUESTS if n.startswith("sl_")]
     threads = [threading.Thread(target=run_chain, args=(c, ch, jobs, lock)) for ch in (pl, sl)]
     for t in threads:

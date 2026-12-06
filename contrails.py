@@ -100,40 +100,83 @@ def contrail_impact_precomputed(contrail_data, distance_km, flights_per_year=cfg
 
 
 # ---------------------------------------------------------------------------
-# Advanced method: our CoCiP runs on 12 flights (see config.py, set 3 advanced)
+# Advanced method: our CoCiP runs (see config.py, set 3 advanced)
 # ---------------------------------------------------------------------------
-def load_cocip_results(path=cfg.COCIP_RESULTS_PATH):
-    """CSV written by tests/cocip_12flights.py: one row per flight (month) and
-    case (altitude, scenario, humidity_scaling), EF in ef_total_J."""
-    return pd.read_csv(path)
+def load_cocip_results(directory=cfg.COCIP_DIR, files=cfg.COCIP_FILES):
+    """
+    CSV files of the tests/ scripts, one row per flight and case (pressure_hPa,
+    scenario, humidity_scaling), EF in ef_total_J, contrail life in lived_km
+    (contrail_age > 0) and max_age_h. Adds `source` (day15 / day16 / weekly);
+    weekly flights on the 15th are dropped (already in day15). Missing files
+    are skipped (the weekly sample grows as the ERA5 downloads arrive).
+    """
+    parts = []
+    for source, name in files.items():
+        path = os.path.join(directory, name)
+        if not os.path.exists(path):
+            continue
+        d = pd.read_csv(path)
+        d["source"] = source
+        d["day"] = pd.to_datetime(d["date"]).dt.day
+        if source == "weekly":
+            d = d[d["day"] != 15]
+        parts.append(d)
+    if not parts:
+        raise FileNotFoundError(f"no CoCiP result file in {directory}")
+    df = pd.concat(parts, ignore_index=True)
+    df["pressure_hPa"] = df["pressure_hPa"].round(1)
+    return df
 
 
-def _cocip_ef(cocip_df, scenario, altitude, humidity):
-    sel = cocip_df[(cocip_df["scenario"] == scenario) & (cocip_df["altitude"] == altitude)
-                   & (cocip_df["humidity_scaling"] == humidity)].sort_values("month")
-    if len(sel) != 12:
-        raise ValueError(f"expected 12 CoCiP flights for {scenario}/{altitude}/{humidity}, "
-                         f"got {len(sel)}")
+def cocip_sample(cocip_df, pressure_hPa):
+    """
+    Flights used at one pressure level. Reference level: every source, minus the
+    16th flights whose contrails reached the end of the met (none so far: the
+    check is kept for later runs). Other levels: the 15th only (full met), so that
+    every level uses the same 12 days.
+    """
+    d = cocip_df[cocip_df["pressure_hPa"] == round(pressure_hPa, 1)]
+    if round(pressure_hPa, 1) != round(cfg.COCIP_REFERENCE_HPA, 1):
+        return d[d["source"] == "day15"]
+    cut = (d["source"] == "day16") & (d["max_age_h"] >= d["met_end_h_after_arrival"] - 0.5)
+    return d[~d["date"].isin(d.loc[cut, "date"])]
+
+
+def _cocip_ef(cocip_df, scenario, pressure_hPa, humidity):
+    d = cocip_sample(cocip_df, pressure_hPa)
+    sel = d[(d["scenario"] == scenario) & (d["humidity_scaling"] == humidity)].sort_values("date")
+    if sel.empty or sel["date"].duplicated().any():
+        raise ValueError(f"CoCiP sample {scenario}/{pressure_hPa}/{humidity}: {len(sel)} rows, "
+                         f"{sel['date'].duplicated().sum()} duplicated dates")
     return sel["ef_total_J"].to_numpy(), sel
 
 
+def frequency_upper_bound(k, n, conf=0.95):
+    """One-sided upper bound of a frequency after k events in n trials (exact
+    binomial, Clopper-Pearson); k = 0 gives 1 - 0.05**(1/n) ~ 3/n."""
+    from scipy.stats import beta
+    return 1.0 if k >= n else float(beta.ppf(conf, k + 1, n - k))
+
+
 def contrail_impact_cocip(cocip_df, distance_km, scenario="BAU",
-                          altitude=cfg.COCIP_REFERENCE_ALTITUDE,
+                          pressure_hPa=cfg.COCIP_REFERENCE_HPA,
                           humidity=cfg.COCIP_REFERENCE_HUMIDITY,
                           flights_per_year=cfg.FLIGHTS_PER_YEAR):
     """
-    Advanced method: mean EF per km of our 12 CoCiP flights (on the route of
-    the LONG files, distance_in_km), applied to our route distance and to every
+    Advanced method: mean EF per km of our CoCiP flights (on the route of the
+    LONG files, distance_in_km), applied to our route distance and to every
     flight of the year -- same scaling as the basic method, but with the
-    G650ER/BR725 at its own cruise level and SAF nvPM.
+    G650ER/BR725 at a given cruise level and SAF nvPM.
     """
-    ef, sel = _cocip_ef(cocip_df, scenario, altitude, humidity)
+    ef, sel = _cocip_ef(cocip_df, scenario, pressure_hPa, humidity)
     ef_per_km = ef / cfg.CONTRAIL_FILE_DISTANCE_KM
     annual_ef = ef_per_km.mean() * distance_km * flights_per_year
+    n_persist = int((sel["lived_km"] > 0).sum())
     return {
-        "method": "cocip_sample", "scenario": scenario, "altitude": altitude,
-        "humidity_scaling": humidity,
+        "method": "cocip_sample", "scenario": scenario, "pressure_hPa": pressure_hPa,
+        "altitude": f"{pressure_hPa:g} hPa", "humidity_scaling": humidity,
         "n_flights_simulated": len(ef),
+        "sources": ", ".join(f"{k} {v}" for k, v in sel["source"].value_counts().items()),
         "mean_ef_per_flight_J": ef.mean(),
         "median_ef_per_flight_J": np.median(ef),
         "mean_ef_per_km_J": ef_per_km.mean(),
@@ -142,25 +185,33 @@ def contrail_impact_cocip(cocip_df, distance_km, scenario="BAU",
         "pct_warming": 100.0 * np.mean(ef > 0),
         "pct_cooling": 100.0 * np.mean(ef < 0),
         "pct_zero": 100.0 * np.mean(ef == 0),
-        "lived_km_mean": sel["lived_km"].mean() if "lived_km" in sel else np.nan,
+        "n_flights_persistent": n_persist,
+        "pct_persistent_upper95": 100.0 * frequency_upper_bound(n_persist, len(ef)),
+        "lived_km_mean": sel["lived_km"].mean(),
         "file_mean_ef_same_days_J": sel["file_ef_J"].mean(),
     }
 
 
-def contrail_monte_carlo(cocip_df, distance_km, altitude, n=cfg.MC_SAMPLES, seed=cfg.MC_SEED,
+def contrail_monte_carlo(cocip_df, distance_km, pressure_hPa, n=cfg.MC_SAMPLES, seed=cfg.MC_SEED,
                          flights_per_year=cfg.FLIGHTS_PER_YEAR):
     """
     Monte Carlo on the annual contrail CO2eq [t] for BAU, SAF and avoided:
-      - meteorology: bootstrap of the 12 flights (BAU and SAF of the same day
-        drawn together);
+      - meteorology: bootstrap of the sampled flights (BAU and SAF of the same
+        day drawn together);
       - humidity scaling: ref or none, probability 1/2 each;
       - efficacy: triangular(config.CONTRAIL_EFFICACY_TRIANGULAR).
     Returns the samples and their 5th / 50th / 95th percentiles.
     """
     rng = np.random.default_rng(seed)
-    ef = {(s, h): _cocip_ef(cocip_df, s, altitude, h)[0]
-          for s in ("BAU", "SAF") for h in ("ref", "none")}
-    idx = rng.integers(0, 12, size=(n, 12))
+    ef, dates = {}, None
+    for s in ("BAU", "SAF"):
+        for h in ("ref", "none"):
+            e, sel = _cocip_ef(cocip_df, s, pressure_hPa, h)
+            if dates is not None and not np.array_equal(dates, sel["date"].to_numpy()):
+                raise ValueError(f"CoCiP sample at {pressure_hPa} hPa: cases on different dates")
+            dates, ef[(s, h)] = sel["date"].to_numpy(), e
+    m = len(dates)
+    idx = rng.integers(0, m, size=(n, m))
     use_ref = rng.random(n) < 0.5
     eff = rng.triangular(*cfg.CONTRAIL_EFFICACY_TRIANGULAR, n)
     scale = distance_km / cfg.CONTRAIL_FILE_DISTANCE_KM * flights_per_year
@@ -172,8 +223,41 @@ def contrail_monte_carlo(cocip_df, distance_km, altitude, n=cfg.MC_SAMPLES, seed
         out[f"{s}_t"] = mean_ef * scale * k
     out["avoided_t"] = out["BAU_t"] - out["SAF_t"]
     pct = {key: np.percentile(v, [5, 50, 95]) for key, v in out.items()}
-    return {"altitude": altitude, "n": n, "samples": out, "percentiles": pct,
-            "efficacy": eff, "use_ref": use_ref}
+    return {"altitude": f"{pressure_hPa:g} hPa", "pressure_hPa": pressure_hPa, "n": n,
+            "n_flights": m, "samples": out, "percentiles": pct, "efficacy": eff, "use_ref": use_ref}
+
+
+def altitude_table(cocip_df, distance_km, levels=cfg.COCIP_ALTITUDE_LEVELS_HPA):
+    """
+    One row per cruise level, on the same flights (15th of each month): share of
+    flights with persistent contrails, annual contrail CO2eq for BAU and SAF
+    (both humidity scalings), SAF effect, and agreement with the LONG files.
+    """
+    rows = []
+    for p in levels:
+        d = cocip_df[(cocip_df["pressure_hPa"] == round(p, 1)) & (cocip_df["source"] == "day15")]
+        if d.empty:
+            continue
+        r = {"pressure_hPa": p, "altitude_m": float(d["altitude_m"].iloc[0])
+             if "altitude_m" in d else np.nan}
+        r["flight_level"] = r["altitude_m"] / 0.3048 / 100
+        for s in ("BAU", "SAF"):
+            for h in ("ref", "none"):
+                sel = d[(d["scenario"] == s) & (d["humidity_scaling"] == h)].sort_values("date")
+                annual = (sel["ef_total_J"] / cfg.CONTRAIL_FILE_DISTANCE_KM).mean() \
+                    * distance_km * cfg.FLIGHTS_PER_YEAR
+                r[f"{s}_{h}_tCO2eq"] = ef_to_co2eq_kg(annual) / 1e3
+                if s == "BAU" and h == "ref":
+                    r["n_flights"] = len(sel)
+                    r["n_persistent"] = int((sel["lived_km"] > 0).sum())
+                    r["ratio_to_files"] = sel["ef_total_J"].sum() / sel["file_ef_J"].sum()
+                    r["corr_with_files"] = (np.corrcoef(sel["ef_total_J"], sel["file_ef_J"])[0, 1]
+                                            if sel["ef_total_J"].std() > 0 else np.nan)
+        for h in ("ref", "none"):
+            b = r[f"BAU_{h}_tCO2eq"]
+            r[f"SAF_change_{h}_pct"] = 100.0 * (r[f"SAF_{h}_tCO2eq"] / b - 1) if b else np.nan
+        rows.append(r)
+    return pd.DataFrame(rows)
 
 
 def contrail_impact(contrail_data, distance_km, method="precomputed", **kwargs):
@@ -261,29 +345,40 @@ def plot_hist(contrail_data, impact, path):
 SAF_COLOR = "#2a9d8f"
 
 
+def _day15_ef(cocip_df, scenario, pressure_hPa, humidity):
+    d = cocip_df[(cocip_df["source"] == "day15") & (cocip_df["pressure_hPa"] == round(pressure_hPa, 1))
+                 & (cocip_df["scenario"] == scenario) & (cocip_df["humidity_scaling"] == humidity)]
+    return d.sort_values("date")
+
+
 def plot_cocip_comparison(cocip_df, path, humidity=cfg.COCIP_REFERENCE_HUMIDITY):
     """EF of the same 12 flights (15th of each month): pre-computed LONG files
-    vs our CoCiP runs at 225 hPa (BAU, SAF) and at the set-1 level 163.7 hPa."""
-    x = np.arange(1, 13)
-    ef_bau_lo, sel = _cocip_ef(cocip_df, "BAU", cfg.COCIP_SENSITIVITY_ALTITUDE, humidity)
-    ef_saf_lo, _ = _cocip_ef(cocip_df, "SAF", cfg.COCIP_SENSITIVITY_ALTITUDE, humidity)
-    ef_bau_ref, _ = _cocip_ef(cocip_df, "BAU", cfg.COCIP_REFERENCE_ALTITUDE, humidity)
+    vs our CoCiP runs at 250 hPa (validation), 225 hPa (BAU, SAF) and at the
+    set-1 level 163.7 hPa."""
+    v = _day15_ef(cocip_df, "BAU", 250.0, humidity)
+    lo_b = _day15_ef(cocip_df, "BAU", cfg.COCIP_SENSITIVITY_HPA, humidity)
+    lo_s = _day15_ef(cocip_df, "SAF", cfg.COCIP_SENSITIVITY_HPA, humidity)
+    ref = _day15_ef(cocip_df, "BAU", cfg.COCIP_REFERENCE_HPA, humidity)
     fig, ax = plt.subplots(figsize=(9, 4.8))
     _style(ax)
     ax.axhline(0, color=MUTED, linewidth=0.8)
-    ax.plot(x, sel["file_ef_J"] / 1e15, "o", mfc="white", mec=INK, mew=1.5, ms=8,
+    ax.plot(ref["month"], ref["file_ef_J"] / 1e15, "o", mfc="white", mec=INK, mew=1.5, ms=8,
             label="Pre-computed LONG files (basic method)")
-    ax.plot(x - 0.12, ef_bau_lo / 1e15, "o", color=WARM, ms=8,
-            label="Our CoCiP, 225 hPa, BAU (sensitivity)")
-    ax.plot(x + 0.12, ef_saf_lo / 1e15, "D", color=SAF_COLOR, ms=7,
-            label="Our CoCiP, 225 hPa, SAF nvPM −50 %")
-    ax.plot(x, ef_bau_ref / 1e15, "s", color=MUTED, ms=7,
-            label="Our CoCiP, 163.7 hPa (set-1 cruise), BAU and SAF")
-    ax.set_xticks(x, MONTH_NAMES)
+    if len(v) > 2:
+        r = np.corrcoef(v["ef_total_J"], v["file_ef_J"])[0, 1]
+        ax.plot(v["month"] - 0.2, v["ef_total_J"] / 1e15, "^", color=INK, ms=7,
+                label=f"Our CoCiP, 250 hPa, BAU (validation, r = {r:.2f})")
+    ax.plot(lo_b["month"] - 0.07, lo_b["ef_total_J"] / 1e15, "o", color=WARM, ms=8,
+            label=f"Our CoCiP, {cfg.COCIP_SENSITIVITY_HPA:g} hPa, BAU")
+    ax.plot(lo_s["month"] + 0.07, lo_s["ef_total_J"] / 1e15, "D", color=SAF_COLOR, ms=7,
+            label=f"Our CoCiP, {cfg.COCIP_SENSITIVITY_HPA:g} hPa, SAF nvPM −50 %")
+    ax.plot(ref["month"] + 0.2, ref["ef_total_J"] / 1e15, "s", color=MUTED, ms=7,
+            label=f"Our CoCiP, {cfg.COCIP_REFERENCE_HPA:g} hPa (set-1 cruise), BAU and SAF")
+    ax.set_xticks(np.arange(1, 13), MONTH_NAMES)
     ax.set_ylabel("Contrail energy forcing per flight [10$^{15}$ J]", color=INK)
     ax.set_title("Contrail energy forcing, LAX → JMK on the 15th of each month 2019 "
                  f"(ERA5, humidity scaling: {humidity})", fontsize=10.5, color=INK)
-    ax.legend(frameon=False, loc="upper left", fontsize=9)
+    ax.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.1), ncol=2, fontsize=9)
     fig.savefig(path, dpi=200, bbox_inches="tight")
     plt.close(fig)
 
@@ -300,9 +395,42 @@ def plot_monte_carlo(mc, path):
         ax.axvline(v, color=INK, linestyle=ls, linewidth=1.2, label=lab)
     ax.set_xlabel("Contrail CO$_2$eq avoided by SAF [kt yr$^{-1}$]", color=INK)
     ax.set_ylabel(f"Samples (of {mc['n']:,})", color=INK)
-    ax.set_title(f"Monte Carlo, CoCiP at {mc['altitude']}: weather (bootstrap of 12 flights), "
-                 "humidity scaling, efficacy", fontsize=10, color=INK)
+    ax.set_title(f"Monte Carlo, CoCiP at {mc['altitude']}: weather (bootstrap of "
+                 f"{mc['n_flights']} flights), humidity scaling, efficacy", fontsize=10, color=INK)
     ax.legend(frameon=False)
+    fig.savefig(path, dpi=200, bbox_inches="tight")
+    plt.close(fig)
+
+
+def plot_altitude(table, basic_t, path, reference_hPa=cfg.COCIP_REFERENCE_HPA):
+    """Annual contrail CO2eq (BAU, SAF; reference humidity scaling) against the
+    cruise level, on the same 12 flights, with the basic-method value."""
+    t = table.sort_values("altitude_m")
+    y = t["flight_level"].to_numpy()
+    fig, ax = plt.subplots(figsize=(8, 4.8))
+    _style(ax)
+    ax.axvline(basic_t / 1e3, color=INK, linestyle="--", linewidth=1.2,
+               label=f"Basic method (LONG files): {basic_t / 1e3:,.0f} kt")
+    ax.plot(t["BAU_ref_tCO2eq"] / 1e3, y, "-o", color=WARM, linewidth=2, ms=8, label="CoCiP, BAU")
+    ax.plot(t["SAF_ref_tCO2eq"] / 1e3, y, "-D", color=SAF_COLOR, linewidth=2, ms=7,
+            label="CoCiP, SAF nvPM −50 %")
+    xmax = max(basic_t / 1e3, t["BAU_ref_tCO2eq"].max() / 1e3) * 1.08
+    for _, r in t.iterrows():
+        x_lab = max(r["BAU_ref_tCO2eq"], r["SAF_ref_tCO2eq"], 0) / 1e3
+        ax.annotate(f"persistent contrails on {r['n_persistent']:.0f}/{r['n_flights']:.0f} flights",
+                    (x_lab, r["flight_level"]), ha="left", va="center", fontsize=8.5, color=MUTED,
+                    xytext=(10, 0), textcoords="offset points",
+                    bbox=dict(boxstyle="square,pad=0.1", fc="white", ec="none"))
+    ref = t[t["pressure_hPa"].round(1) == round(reference_hPa, 1)]
+    if len(ref):
+        ax.axhline(ref["flight_level"].iloc[0], color=MUTED, linewidth=0.8, linestyle=":")
+    ax.set_yticks(y, [f"FL{fl:.0f}\n{p:g} hPa" for fl, p in zip(y, t["pressure_hPa"])])
+    ax.set_xlim(-0.02 * xmax, xmax)
+    ax.set_xlabel("Annual contrail climate impact [kt CO$_2$eq yr$^{-1}$]", color=INK)
+    ax.set_ylabel("Cruise level (ISA)", color=INK)
+    ax.set_title("Contrails vs cruise altitude, LAX → JMK, 15th of each month 2019 "
+                 "(dotted: G650ER set-1 cruise)", fontsize=10, color=INK)
+    ax.legend(frameon=False, loc="center", bbox_to_anchor=(0.6, 0.72), fontsize=9)
     fig.savefig(path, dpi=200, bbox_inches="tight")
     plt.close(fig)
 

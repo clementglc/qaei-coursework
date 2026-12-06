@@ -147,24 +147,37 @@ def grouped_files(month):
     return pl, sl
 
 
+PL300_FILE = os.path.join(MET_CACHE, "era5_pl300_2019_m01-12_d15-16.nc")
+
+
 def _time_slice(ds, t0, t1):
     tname = "valid_time" if "valid_time" in ds.dims else "time"
     return ds.sel({tname: slice(t0, t1)})
 
 
-def load_met(t_start, t_end):
+def load_met(t_start, t_end, with_300=False):
+    """with_300: add the 300 hPa level (era5_pl300_*.nc, grouped files only), needed
+    to run CoCiP at or just above 250 hPa: the wake-vortex step reads the met a few
+    hundred metres below the flight level, NaN outside the domain -> no contrail."""
     os.makedirs(MET_CACHE, exist_ok=True)
     days, times = hours_by_day(t_start, t_end)
     tlims = (times[0].to_pydatetime(), times[-1].to_pydatetime())
+    levels = PRESSURE_LEVELS + [300] if with_300 else PRESSURE_LEVELS
     era5_pl = ERA5(time=tlims, variables=Cocip.met_variables + Cocip.optional_met_variables,
-                   pressure_levels=PRESSURE_LEVELS, cachestore=None)
+                   pressure_levels=levels, cachestore=None)
     era5_sl = ERA5(time=tlims, variables=Cocip.rad_variables, cachestore=None)
 
     # Preferred source: the grouped files already downloaded (no CDS request)
     pl_file, sl_file = grouped_files(t_start.month)
+    if with_300 and not os.path.exists(PL300_FILE):
+        raise FileNotFoundError(f"{PL300_FILE} missing: run tests/cds_batch_requests.py --sequential")
     if os.path.exists(pl_file) and os.path.exists(sl_file):
-        print(f"  using grouped files {os.path.basename(pl_file)}, {os.path.basename(sl_file)}")
+        print(f"  using grouped files {os.path.basename(pl_file)}, {os.path.basename(sl_file)}"
+              + (f", {os.path.basename(PL300_FILE)}" if with_300 else ""))
         ds_pl = _time_slice(xr.open_dataset(pl_file, engine="netcdf4"), times[0], times[-1])
+        if with_300:
+            ds_300 = _time_slice(xr.open_dataset(PL300_FILE, engine="netcdf4"), times[0], times[-1])
+            ds_pl = xr.concat([ds_pl, ds_300], dim="pressure_level").sortby("pressure_level")
         ds_sl = _time_slice(xr.open_dataset(sl_file, engine="netcdf4"), times[0], times[-1])
         tname = "valid_time" if "valid_time" in ds_pl.dims else "time"
         if ds_pl.sizes[tname] != len(times) or ds_sl.sizes[tname] != len(times):

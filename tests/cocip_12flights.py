@@ -30,7 +30,8 @@ from pycontrails.physics import units  # noqa: E402
 
 CRUISE_HPA = {"set1_163.7hPa": 163.7, "low_225hPa": 225.0}
 DAY = 15
-# Read by contrails.py (advanced method, config.COCIP_RESULTS_PATH)
+# First version of the advanced method (superseded on 2026-12-06 by
+# cocip_altitude_sensitivity.py + cocip_52flights.py, which main.py reads)
 OUT = os.path.join(cf.ROOT, "data_advanced", "cocip_12flights_results.csv")
 
 

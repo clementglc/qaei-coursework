@@ -171,24 +171,37 @@ SECONDS_PER_YEAR = 365.25 * 86400.0
 
 # ---------------------------------------------------------------------------
 # Set 3 -- contrails, ADVANCED method ("cocip_sample")
-# CoCiP (pycontrails 0.66.1) run by us on 12 flights (15th of each month 2019,
-# departure as in LONG_MM.npz), ERA5 reanalysis 0.25 deg, 150-250 hPa, regional
-# domain [85N, 140W, 20N, 60E], G650ER/BR725 performance and nvPM EI from set 1,
-# for BAU and SAF (nvPM x 0.5). Pre-computed with tests/cocip_12flights.py (needs
-# ERA5 files from tests/cds_batch_requests.py and ~3 h): main.py only reads
-# the CSV below.
+# CoCiP (pycontrails 0.66.1) run by us on a sample of 2019 flights (departure
+# 01:00 UTC as in LONG_MM.npz), ERA5 reanalysis 0.25 deg, regional domain
+# [85N, 140W, 20N, 60E], G650ER/BR725 performance and nvPM EI from set 1, for
+# BAU and SAF (nvPM x 0.5). main.py only reads the pre-computed CSV files below.
+# Validation: at 250 hPa the daily EF of the 15th correlates with the LONG files
+# (r = 0.96, tests/cocip_validation_250.py).
 # Reference: set-1 cruise level (163.7 hPa, 13 056 m ISA); sensitivity: 225 hPa
-# (11 037 m), the level where the same flights do form persistent contrails.
+# (11 037 m), plus an altitude table 250 -> 163.7 hPa.
 # Humidity: ExponentialBoostLatitudeCorrectionHumidityScaling = reference
 # ("ref"), none = uncertainty case (choices validated by the user).
-# Annual EF = mean EF of the 12 flights x 730 (return leg = outbound leg).
+# Annual EF = mean EF per km of the sample x route distance x 730.
 # ---------------------------------------------------------------------------
-COCIP_RESULTS_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                  "data_advanced", "cocip_12flights_results.csv")
-COCIP_REFERENCE_ALTITUDE = "set1_163.7hPa"
-COCIP_SENSITIVITY_ALTITUDE = "low_225hPa"
+# Updated 2026-12-06: larger sample and altitude sensitivity. CSV files written
+# by tests/ scripts (main.py only reads them):
+#   day15 / day16: tests/cocip_altitude_sensitivity.py, 24 flights (15th and
+#     16th of each month), 250 / 225 / 200 / 180 / 163.7 hPa, met 150-300 hPa.
+#     On the 16th the met ends 10 h after arrival: used at 163.7 hPa only if no
+#     contrail reached that time (checked), never for EF magnitudes elsewhere.
+#   weekly: tests/cocip_52flights.py, one flight per week of 2019 at 163.7 hPa
+#     (as many as the CDS delivered before the deadline; the 15th are in day15).
+# Reference (163.7 hPa): every flight of the three files. Other levels: the 15th
+# only (full met), the same 12 days for every level.
+COCIP_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data_advanced")
+COCIP_FILES = {"day15": "cocip_altitude_sensitivity_day15.csv",
+               "day16": "cocip_altitude_sensitivity_day16.csv",
+               "weekly": "cocip_52flights_results.csv"}
+COCIP_REFERENCE_HPA = 163.7          # set-1 cruise level of the G650ER (13 056 m ISA)
+COCIP_SENSITIVITY_HPA = 225.0        # set-4 sensitivity (choice validated by the user)
+COCIP_ALTITUDE_LEVELS_HPA = (250.0, 225.0, 200.0, 180.0, 163.7)
 COCIP_REFERENCE_HUMIDITY = "ref"
-# Monte Carlo on the contrail CO2eq: bootstrap of the 12 flights (meteorology,
+# Monte Carlo on the contrail CO2eq: bootstrap of the flights (meteorology,
 # BAU and SAF of the same day kept together), humidity scaling ref/none with
 # probability 1/2 each, efficacy ~ triangular(0.21, 0.42, 0.63) (+-50 % around
 # Lee et al. 2021; conventional range, no source for the bounds).
