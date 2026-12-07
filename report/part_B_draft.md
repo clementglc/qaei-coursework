@@ -21,7 +21,7 @@ bound.
 
 ## B2. Impacts, BAU against SAF
 
-Table 2 lists every term. Under BAU, the airline causes 1.09 deaths per year
+Table 2 lists every term and Figure 2 compares them. Under BAU, the airline causes 1.09 deaths per year
 through surface ozone and PM2.5, 39.6 kt CO2eq of climate impact and 27.5 M USD
 of damages. Air quality makes up 67 % of these damages. CO2 makes up 30 %,
 NOx-driven climate effects 3 %, and contrails about nothing at FL428 (Part A).
