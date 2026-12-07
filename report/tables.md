@@ -1,20 +1,24 @@
-# Report tables (values from Results_Advanced/numerical.dat, run of 2026-12-06)
+# Report tables (values from Results_Advanced/numerical.dat, run of 2026-12-07)
 
-Update the sample size (N = 28) and the 95 % bound (10.1 %) after the last weekly
-flights arrive (python main.py data).
+Sample: 52 flights LAX -> JMK, one every 7 days of 2019 (1 Jan + 7k days), CoCiP
+run at each level below for BAU and SAF, with and without humidity scaling.
 
-## Table 1. Contrails against cruise altitude (CoCiP, 15th of each month 2019, 12 flights)
+## Table 1. Contrails against cruise altitude (CoCiP, 52 weekly flights of 2019)
 
 | Cruise level | Flights with persistent contrails | Contrail CO2eq, BAU [kt/yr] | SAF [kt/yr] | SAF change | EF / LONG files (r) |
 |---|---|---|---|---|---|
-| FL340 (250 hPa) | 12/12 | 123.7 [50.9] | 74.1 [31.0] | -40 % | 0.42 (0.96) |
-| FL362 (225 hPa) | 12/12 | 78.5 [30.5] | 48.0 [18.9] | -39 % | 0.27 (0.80) |
-| FL387 (200 hPa) | 11/12 | 37.0 [20.7] | 20.3 [11.9] | -45 % | 0.13 (0.69) |
-| FL409 (180 hPa) | 5/12 | 10.6 [4.9] | 6.9 [3.2] | -35 % | 0.04 |
-| FL428 (163.7 hPa, G650ER) | 0/12 (0/28 over the full sample) | 0 | 0 | n/a | 0 |
+| FL340 (250 hPa) | 52/52 | 71.9 [27.6] | 42.9 [16.0] | -40 % [-42 %] | 0.36 (0.91) |
+| FL362 (225 hPa) | 51/52 | 53.1 [20.0] | 31.8 [12.6] | -40 % [-37 %] | 0.26 (0.59) |
+| FL387 (200 hPa) | 39/52 | 23.9 [9.7] | 14.2 [6.1] | -40 % [-38 %] | 0.12 (0.25) |
+| FL409 (180 hPa) | 19/52 | 9.6 [4.5] | 6.0 [3.1] | -37 % [-32 %] | 0.05 (0.32) |
+| FL428 (163.7 hPa, G650ER) | 1/52 (95 % upper bound 8.8 %) | ≈ 0 (-0.0001) [0] | ≈ 0 [0] | n/a | ≈ 0 |
 | Basic method (LONG files) | 364/365 flights with EF != 0 | 188.5 | 188.5 | 0 % | 1 |
 
-Values in brackets: no humidity scaling. FL from ISA.
+Reference humidity scaling (Teoh et al. 2022) first, no scaling in brackets. No
+scaling underestimates ice supersaturation in ERA5, so the bracketed values act
+as a lower bound. FL from ISA. The one FL428 contrail (3 Dec 2019, BAU and SAF)
+lives 0.4 h over 30 km and cools slightly (EF -2.2e10 J, against a mean of
+9.3e14 J per flight in the LONG files).
 
 ## Table 2. Annual impacts, BAU vs SAF (advanced method, contrails at FL428)
 
@@ -26,7 +30,7 @@ Values in brackets: no humidity scaling. FL from ISA.
 | Deaths per year, O3 / PM2.5 | 0.541 / 0.549 | 0.514 / 0.522 | -0.054 |
 | Climate CO2 [t CO2eq] | 36 442 | 36 442 | 0 |
 | Climate NOx [t CO2eq] | 3 128 | 2 971 | -156 |
-| Climate contrails [t CO2eq] | 0 | 0 | 0 |
+| Climate contrails [t CO2eq] | ≈ 0 | ≈ 0 | ≈ 0 |
 | Damages, climate CO2 [M USD2024] | 8.24 | 8.24 | 0 |
 | Damages, climate NOx | 0.71 | 0.67 | -0.04 |
 | Damages, air quality O3 | 9.21 | 8.75 | -0.46 |
@@ -35,18 +39,25 @@ Values in brackets: no humidity scaling. FL from ISA.
 | Fuel cost | 8.98 | 17.95 | +8.98 |
 | Damages per passenger [USD] | 3 305 | 3 189 | -116 |
 
-## Table 3. SAF net balance [M USD2024/yr] (> 0: SAF worth it)
+## Table 3. SAF net balance in three terms [M USD2024/yr] (> 0: SAF worth it)
 
-| Life-cycle CO2 reduction of SAF | Contrails at FL428 (reference) | Contrails at FL362 (sensitivity) | Basic method (LONG files) |
-|---|---|---|---|
-| 0 % (specification) | -8.01 | -1.12 | -8.01 |
-| 50 % | -3.89 | +3.00 | -3.89 |
-| 80 % | -1.42 | +5.47 | -1.42 |
+The specification gives SAF no CO2 benefit (same combustion CO2, no life-cycle
+credit): the reference balance follows it, the 50 % and 80 % life-cycle credits
+are a sensitivity.
+
+| Term | FL428 (reference) | FL362 (sensitivity) |
+|---|---|---|
+| Fuel surcharge | -8.98 | -8.98 |
+| NOx, O3 and PM2.5 damages avoided | +0.96 | +0.96 |
+| Contrail damages avoided | ≈ 0 | +4.80 |
+| **Balance, specification (no life-cycle credit)** | **-8.01** | **-3.21** |
+| Life-cycle CO2 damages avoided, 50 % / 80 % | +4.12 / +6.59 | +4.12 / +6.59 |
+| Balance with 50 % / 80 % life-cycle credit | -3.89 / -1.42 | +0.91 / +3.38 |
 
 Basic method vs advanced (BAU): total damages 70.10 vs 27.50 M USD/yr; contrails
-188 455 vs 0 t CO2eq/yr (83 % vs 0 % of the climate impact).
+188 455 vs ≈ 0 t CO2eq/yr (83 % vs 0 % of the climate impact).
 
-## Monte Carlo at FL362 (225 hPa), t CO2eq/yr, median [5-95 %]
+## Monte Carlo at FL362 (225 hPa), t CO2eq/yr, median [5-95 %], 10 000 draws
 
-BAU 45 620 [18 886-110 130]; SAF 28 063 [11 619-67 629]; avoided 17 584 [7 175-42 953].
-At FL428 every sample gives 0.
+BAU 31 158 [12 818-71 376]; SAF 19 127 [8 089-42 723]; avoided 11 910 [4 650-28 807].
+At FL428 the 5-95 % range is -0.2 to 0 t.

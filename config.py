@@ -175,28 +175,24 @@ SECONDS_PER_YEAR = 365.25 * 86400.0
 # 01:00 UTC as in LONG_MM.npz), ERA5 reanalysis 0.25 deg, regional domain
 # [85N, 140W, 20N, 60E], G650ER/BR725 performance and nvPM EI from set 1, for
 # BAU and SAF (nvPM x 0.5). main.py only reads the pre-computed CSV files below.
-# Validation: at 250 hPa the daily EF of the 15th correlates with the LONG files
-# (r = 0.96, tests/cocip_validation_250.py).
+# Validation: at 250 hPa (about the LONG-file altitude) the EF per flight is
+# compared with the LONG files on the same days (ratio, correlation).
 # Reference: set-1 cruise level (163.7 hPa, 13 056 m ISA); sensitivity: 225 hPa
 # (11 037 m), plus an altitude table 250 -> 163.7 hPa.
 # Humidity: ExponentialBoostLatitudeCorrectionHumidityScaling = reference
 # ("ref"), none = uncertainty case (see report).
-# Annual EF = mean EF per km of the sample x route distance x 730.
+# Annual EF = mean EF per km of the sample x route distance x 730 (same scaling
+# as the basic method; the route, 11 237.6 km, and the file trajectory,
+# 11 237.0 km, differ by 0.006 %, so this equals mean EF per flight x 730).
 # ---------------------------------------------------------------------------
-# Updated 2026-12-06: larger sample and altitude sensitivity. CSV files written
-# by tests/ scripts (main.py only reads them):
-#   day15 / day16: tests/cocip_altitude_sensitivity.py, 24 flights (15th and
-#     16th of each month), 250 / 225 / 200 / 180 / 163.7 hPa, met 150-300 hPa.
-#     On the 16th the met ends 10 h after arrival: used at 163.7 hPa only if no
-#     contrail reached that time (checked), never for EF magnitudes elsewhere.
-#   weekly: tests/cocip_52flights.py, one flight per week of 2019 at 163.7 hPa
-#     (as many as the CDS delivered before the deadline; the 15th are in day15).
-# Reference (163.7 hPa): every flight of the three files. Other levels: the 15th
-# only (full met), the same 12 days for every level.
+# Sample: 52 flights, one per week of 2019 (1 Jan + 7k days), every flight run
+# at the 5 levels below, BAU / SAF x humidity ref / none
+# (tests/cocip_weekly_full.py). Not 365 flights: the ERA5 met of one flight
+# (35 h, 150-300 hPa, North Atlantic domain) takes ~13 min to read from
+# ARCO-ERA5 and each CDS request waited 8-12 h in the queue, so a full year could
+# not be downloaded before the deadline. Every level uses the same 52 days.
 COCIP_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data_advanced")
-COCIP_FILES = {"day15": "cocip_altitude_sensitivity_day15.csv",
-               "day16": "cocip_altitude_sensitivity_day16.csv",
-               "weekly": "cocip_52flights_results.csv"}
+COCIP_FILE = "cocip_weekly_full.csv"
 COCIP_REFERENCE_HPA = 163.7          # set-1 cruise level of the G650ER (13 056 m ISA)
 COCIP_SENSITIVITY_HPA = 225.0        # set-4 sensitivity (FL362)
 COCIP_ALTITUDE_LEVELS_HPA = (250.0, 225.0, 200.0, 180.0, 163.7)

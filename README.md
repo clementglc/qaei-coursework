@@ -44,18 +44,19 @@ Résultats écrits dans `Results_Basic/` (méthodes basiques) puis `Results_Adva
 
 Simulations CoCiP (pycontrails 0.66.1) faites par nous, météo ERA5 2019, avec les performances du G650ER/BR725 et l'EI nvPM du set 1, pour BAU et SAF (nvPM × 0,5), avec et sans correction d'humidité. Départ à 01:00 UTC comme dans les fichiers LONG (choix accepté par Seb s'il est expliqué).
 
-- **Référence** : niveau de croisière du set 1 (163,7 hPa, FL428), sur tous les vols simulés : le 15 et le 16 de chaque mois + un vol par semaine (autant que le CDS en a livré).
-- **Sensibilité à l'altitude** : 250, 225, 200, 180 et 163,7 hPa sur les 12 vols du 15 (météo complète). 225 hPa sert de sensibilité au set 4.
-- **Validation** : à 250 hPa (FL340, altitude proche de celle des fichiers LONG d'après Seb), l'EF jour par jour suit celui des fichiers (r = 0,96).
+Échantillon : **52 vols, un par semaine de 2019** (1er janvier + 7k jours), chacun simulé aux 5 niveaux 250, 225, 200, 180 et 163,7 hPa. Pas 365 vols : la météo ERA5 d'un vol (35 h, 150-300 hPa, domaine Atlantique Nord) demande ~20 Go lus sur ARCO-ERA5 (~13 min) et chaque requête au CDS attendait 8 à 12 h dans la file ; une année entière n'était pas téléchargeable avant la date de rendu. Un vol tous les 7 jours (toujours un mardi, sans effet sur la météo) couvre toutes les saisons. Seuls 2 des 52 vols tombent un 15 (15 janvier et 15 octobre) ; les 12 vols du 15 de chaque mois simulés auparavant ne font pas partie de l'échantillon.
 
-`main.py` lit seulement les résultats pré-calculés, versionnés dans `data_advanced/` (`cocip_altitude_sensitivity_day15.csv`, `..._day16.csv`, `cocip_52flights_results.csv`). Pour les régénérer :
+- **Référence** : niveau de croisière du set 1 (163,7 hPa, FL428).
+- **Sensibilité à l'altitude** : les 5 niveaux sur les mêmes 52 vols. 225 hPa sert de sensibilité au set 4.
+- **Validation** : à 250 hPa (FL340 ; Seb indique seulement que les fichiers LONG sont à une altitude basse pour un G650ER, et notre validation suggère qu'ils sont proches de 250 hPa), on compare l'EF vol par vol avec celui des fichiers (rapport et corrélation).
+- **Météo** : les mêmes 6 variables (t, q, u, v, w, ciwc) sur 150-300 hPa pour tous les vols ; fichiers CDS pour les vols du 15 (z et cc retirés, effet < 0,1 % sur l'EF), copie ARCO-ERA5 sur Google Cloud pour les autres (même réanalyse ; écart avec le CDS < 3e-4 K sur la température).
+
+`main.py` lit seulement les résultats pré-calculés, versionnés dans `data_advanced/cocip_weekly_full.csv`. Pour les régénérer :
 
 ```
 python tests/cds_batch_requests.py --sequential    # ERA5 du 15-16 de chaque mois + 300 hPa (~/.cdsapirc requis), dans met_cache/
-python tests/cds_weekly_requests.py --sequential   # ERA5 des vols hebdomadaires (file du CDS : plusieurs heures par requête)
-python tests/cocip_altitude_sensitivity.py data 15
-python tests/cocip_altitude_sensitivity.py data 16
-python tests/cocip_52flights.py data               # saute les vols dont la météo manque encore
+python tests/arco_weekly_download.py               # ERA5 des autres vols hebdomadaires depuis ARCO-ERA5 (~13 min par vol)
+python tests/cocip_weekly_full.py data             # CoCiP, 52 vols x 5 niveaux x BAU/SAF x humidité
 ```
 
-Autres scripts de `tests/` : `cocip_validation_250.py` (validation contre les fichiers LONG), `cocip_check_optional_vars.py` (le géopotentiel et la nébulosité ne changent pas l'EF), `cocip_16th_flights.py`, `cocip_12flights.py` (premières versions), `cocip_feasibility.py` (vol test du 15 janvier), `cocip_diag_altitude.py` (humidité et EF par niveau de pression), `contrail_saf_planB.py` (facteur SAF tiré de la littérature, solution de repli).
+Autres scripts de `tests/` : `cocip_validation_250.py` (validation contre les fichiers LONG), `cocip_check_optional_vars.py` (le géopotentiel et la nébulosité ne changent pas l'EF), `cocip_altitude_sensitivity.py`, `cocip_52flights.py`, `cds_weekly_requests.py`, `cocip_16th_flights.py`, `cocip_12flights.py` (premières versions, sur 12 à 24 vols), `cocip_feasibility.py` (vol test du 15 janvier), `cocip_diag_altitude.py` (humidité et EF par niveau de pression), `contrail_saf_planB.py` (facteur SAF tiré de la littérature, solution de repli).

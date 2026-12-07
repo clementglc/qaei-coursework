@@ -3,7 +3,8 @@ CoCiP on the weekly sample: 52 flights LAX -> JMK (1 Jan 2019 + 7k days, departu
 01:00 UTC as in the LONG_MM.npz files), at the set-1 cruise level (163.7 hPa).
 Cases per flight: BAU / SAF (nvPM -50 %) x humidity scaling (reference / none).
 
-Met: files of tests/cds_weekly_requests.py (150-200 hPa, 6 required variables); flights on the 15th use
+Met: files of tests/cds_weekly_requests.py (150-200 hPa, 6 required variables),
+or the same fields from ARCO-ERA5 (tests/arco_weekly_download.py); flights on the 15th use
 the grouped files of tests/cds_batch_requests.py.
 Output: data_advanced/cocip_52flights_results.csv (one row per flight and case,
 with the pre-computed ef of the same day for comparison). Saved after each
@@ -59,6 +60,11 @@ def load_met_weekly(t_start, t_end):
     _, times = cf.hours_by_day(t_start, t_end)
     t0, t1 = times[0], times[-1]
     d1 = t_start + pd.Timedelta(days=1)
+    arco = os.path.join(MET_CACHE, f"era5_arco_pl_{t_start:%Y-%m-%d}.nc")
+    if os.path.exists(arco):           # ARCO-ERA5 copy (tests/arco_weekly_download.py)
+        ds_pl = _open(f"arco_pl_{t_start:%Y-%m-%d}", t0, t1)[PL_KEEP].sel(pressure_level=LEVELS_KEEP)
+        ds_sl = _open(f"arco_sl_{t_start:%Y-%m-%d}", t0, t1)
+        return _to_met(ds_pl, ds_sl, times)
     parts = []
     for name in dict.fromkeys([_pl_file(t_start, False), _pl_file(d1, True)]):
         ds = _open(name, t0, t1)
@@ -68,11 +74,15 @@ def load_met_weekly(t_start, t_end):
     sl_names = sorted({f"wk_sl_{t_start:%Y-%m}", f"wk_sl_{d1:%Y-%m}"})
     ds_sl = xr.concat([_open(n, t0, t1) for n in sl_names], dim="valid_time").sortby("valid_time")
     ds_sl = ds_sl.drop_duplicates("valid_time")
+    return _to_met(ds_pl, ds_sl, times)
+
+
+def _to_met(ds_pl, ds_sl, times):
     for ds in (ds_pl, ds_sl):
         n = ds.sizes["valid_time"]
         if n != len(times) or not np.all(np.diff(ds.valid_time.values) == np.timedelta64(1, "h")):
-            raise ValueError(f"{t_start:%Y-%m-%d}: {n} hourly steps, {len(times)} needed")
-    tl = (t0.to_pydatetime(), t1.to_pydatetime())
+            raise ValueError(f"{times[0]:%Y-%m-%d}: {n} hourly steps, {len(times)} needed")
+    tl = (times[0].to_pydatetime(), times[-1].to_pydatetime())
     met = ERA5(time=tl, variables=Cocip.met_variables,
                pressure_levels=LEVELS_KEEP, cachestore=None).open_metdataset(dataset=ds_pl)
     rad = ERA5(time=tl, variables=Cocip.rad_variables, cachestore=None).open_metdataset(dataset=ds_sl)
