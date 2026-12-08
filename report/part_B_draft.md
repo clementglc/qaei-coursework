@@ -46,8 +46,9 @@ NOx and air-quality damages (0.96 M USD) and the contrail term is close to
 zero. Each tonne of CO2eq avoided costs about 57 000 USD, 250 times the social
 cost of carbon (226 USD per tonne, US EPA 2023).
 
-The life-cycle credit is the term that would change this. Real SAF cuts
-life-cycle CO2 by 50 to 80 % depending on the feedstock and pathway. With a
+The life-cycle credit is the term that would change this. IATA (2026) puts the
+typical life-cycle CO2 cut of SAF at around 80 %, varying with the feedstock
+and pathway; I also test 50 % as a conservative case. With a
 50 % credit SAF avoids another 4.1 M USD and the loss shrinks to 3.9 M USD; with
 80 %, it avoids 6.6 M USD and the loss falls to 1.4 M USD. The abatement cost
 then drops to 490 and 310 USD per tonne, still above the social cost of carbon.
@@ -81,10 +82,10 @@ None of these turns a loss of 8 M USD into a gain without a large life-cycle
 credit or a lower cruise level.
 
 Two further points frame these dollars. First, they stay small next to the
-fare. A G650ER charters for about 10 000 to 17 000 USD per flight hour (broker
-quotes), so a 12-hour leg costs each of the 11.4 passengers about 10 500 to
-17 900 USD, against 3 305 USD of damages (8 423 USD with the basic method).
-Charging the damages in full would raise the fare by roughly 20 to 30 %.
+fare. A G650ER charters for about 14 000 to 17 500 USD per flight hour (broker
+quotes), so a 12-hour leg costs each of the 11.4 passengers about 14 700 to
+18 400 USD, against 3 305 USD of damages (8 423 USD with the basic method).
+Charging the damages in full would raise the fare by about a fifth.
 Second, I add climate and air-quality dollars as if they were interchangeable.
 For a decision maker they are not: the air-quality damages fall within a year,
 mostly outside the United States, while the social cost of carbon discounts
@@ -111,10 +112,11 @@ about FL410, where persistent contrails return on a third of the flights.
 ## References to check
 
 - US EPA (2023). Report on the social cost of greenhouse gases.
-- Lee, D. S. et al. (2021). Atmos. Environ. (GWP100 of aviation NOx: check
-  whether the value of 34.7 comes from Lee et al. 2021 or 2020)
+- Lee, D. S. et al. (2021). Atmos. Environ., Table 5: net NOx GWP100 = 114 per
+  kg N, i.e. 114 x 14/46 = 34.7 per kg NO2 (checked 8 Dec 2026).
 - Jerrett, M. et al. (2009). Long-term ozone exposure and mortality. NEJM.
 - Tutorial 4 (2026) for the VSL update and concentration-response functions.
-- ICAO / IATA sources for the 50-80 % life-cycle reduction of SAF.
-- G650ER charter rates: Paramount Business Jets and Air Charter Advisors pages
-  (accessed 8 Dec 2026), 10 000-17 000 USD per flight hour.
+- IATA SAF page (checked 8 Dec 2026): "typically by around 80%"; 50 % kept as
+  a conservative case.
+- G650ER charter rates (checked 8 Dec 2026): Paramount 16 000 USD/h (G650ER),
+  Air Charter Advisors 14 000-17 500 USD/h (G650).

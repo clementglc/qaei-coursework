@@ -249,8 +249,8 @@ ALBION_TEST = {"P30": 5.3e9, "dPM_ng_m3": 0.012, "dO3_pptv": 0.2,
 
 # Climate, GWP100 (t CO2eq):
 #   CO2: mass of CO2 from set 1; contrails: set 3 (already in CO2eq);
-#   NOx: GWP100 = 34.7 per kg NOx on an NO2 basis (Lee et al. 2020, net
-#   aviation NOx effect, as used in T2).
+#   NOx: GWP100 = 34.7 per kg NOx on an NO2 basis: Lee et al. (2021), Table 5,
+#   net NOx GWP100 = 114 per kg N, x 14/46 = 34.7 per kg NO2 (as used in T2).
 GWP100_NOX = 34.7
 
 # Valuation, USD2024.
