@@ -80,6 +80,19 @@ Three choices weigh on the result more than the rest.
 None of these turns a loss of 8 M USD into a gain without a large life-cycle
 credit or a lower cruise level.
 
+Two further points frame these dollars. First, they stay small next to the
+fare. A G650ER charters for about 10 000 to 17 000 USD per flight hour (broker
+quotes), so a 12-hour leg costs each of the 11.4 passengers about 10 500 to
+17 900 USD, against 3 305 USD of damages (8 423 USD with the basic method).
+Charging the damages in full would raise the fare by roughly 20 to 30 %.
+Second, I add climate and air-quality dollars as if they were interchangeable.
+For a decision maker they are not: the air-quality damages fall within a year,
+mostly outside the United States, while the social cost of carbon discounts
+damages spread over a century, and a regulator could weigh SAF against other
+ways to buy the same health gain, such as NOx standards. Table 2 therefore
+also gives deaths and CO2eq separately, and the recommendation does not rest on
+the sum: SAF loses on each term alone.
+
 ## B5. Recommendation
 
 I do not recommend switching the fleet to SAF on the terms of the
@@ -103,3 +116,5 @@ about FL410, where persistent contrails return on a third of the flights.
 - Jerrett, M. et al. (2009). Long-term ozone exposure and mortality. NEJM.
 - Tutorial 4 (2026) for the VSL update and concentration-response functions.
 - ICAO / IATA sources for the 50-80 % life-cycle reduction of SAF.
+- G650ER charter rates: Paramount Business Jets and Air Charter Advisors pages
+  (accessed 8 Dec 2026), 10 000-17 000 USD per flight hour.
