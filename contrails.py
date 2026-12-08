@@ -212,7 +212,10 @@ def altitude_table(cocip_df, distance_km, levels=cfg.COCIP_ALTITUDE_LEVELS_HPA):
     One row per cruise level, on the same weekly flights: share of
     flights with persistent contrails, annual contrail CO2eq for BAU and SAF
     (both humidity scalings), SAF effect, and agreement with the LONG files.
+    Flight-to-flight variability: 5-95 % range of the annual CO2eq from a
+    bootstrap of the sampled flights (reference humidity scaling only).
     """
+    rng = np.random.default_rng(cfg.MC_SEED)
     rows = []
     for p in levels:
         d = cocip_sample(cocip_df, p)
@@ -227,6 +230,12 @@ def altitude_table(cocip_df, distance_km, levels=cfg.COCIP_ALTITUDE_LEVELS_HPA):
                 annual = (sel["ef_total_J"] / cfg.CONTRAIL_FILE_DISTANCE_KM).mean() \
                     * distance_km * cfg.FLIGHTS_PER_YEAR
                 r[f"{s}_{h}_tCO2eq"] = ef_to_co2eq_kg(annual) / 1e3
+                if h == "ref":
+                    ef_km = (sel["ef_total_J"] / cfg.CONTRAIL_FILE_DISTANCE_KM).to_numpy()
+                    idx = rng.integers(0, len(ef_km), size=(cfg.MC_SAMPLES, len(ef_km)))
+                    boot = ef_km[idx].mean(axis=1) * distance_km * cfg.FLIGHTS_PER_YEAR
+                    p05, p95 = np.percentile(ef_to_co2eq_kg(boot) / 1e3, [5, 95])
+                    r[f"{s}_ref_p05_tCO2eq"], r[f"{s}_ref_p95_tCO2eq"] = p05, p95
                 if s == "BAU" and h == "ref":
                     r["n_flights"] = len(sel)
                     r["n_persistent"] = int((sel["lived_km"] > 0).sum())
@@ -391,12 +400,16 @@ def plot_altitude(table, basic_t, path, reference_hPa=cfg.COCIP_REFERENCE_HPA):
     _style(ax)
     ax.axvline(basic_t / 1e3, color=INK, linestyle="--", linewidth=1.2,
                label=f"Basic method (LONG files): {basic_t / 1e3:,.0f} kt")
-    ax.plot(t["BAU_ref_tCO2eq"] / 1e3, y, "-o", color=WARM, linewidth=2, ms=8, label="CoCiP, BAU")
-    ax.plot(t["SAF_ref_tCO2eq"] / 1e3, y, "-D", color=SAF_COLOR, linewidth=2, ms=7,
-            label="CoCiP, SAF nvPM −50 %")
-    xmax = max(basic_t / 1e3, t["BAU_ref_tCO2eq"].max() / 1e3) * 1.08
+    for s, col, mk, ms, lab in (("BAU", WARM, "-o", 8, "CoCiP, BAU"),
+                                ("SAF", SAF_COLOR, "-D", 7, "CoCiP, SAF nvPM −50 %")):
+        x = t[f"{s}_ref_tCO2eq"].to_numpy() / 1e3
+        lo = x - t[f"{s}_ref_p05_tCO2eq"].to_numpy() / 1e3
+        hi = t[f"{s}_ref_p95_tCO2eq"].to_numpy() / 1e3 - x
+        ax.errorbar(x, y, xerr=[np.clip(lo, 0, None), np.clip(hi, 0, None)], fmt=mk,
+                    color=col, linewidth=2, ms=ms, capsize=3, elinewidth=1.2, label=lab)
+    xmax = max(basic_t / 1e3, t["BAU_ref_p95_tCO2eq"].max() / 1e3) * 1.08
     for _, r in t.iterrows():
-        x_lab = max(r["BAU_ref_tCO2eq"], r["SAF_ref_tCO2eq"], 0) / 1e3
+        x_lab = max(r["BAU_ref_p95_tCO2eq"], r["SAF_ref_p95_tCO2eq"], 0) / 1e3
         ax.annotate(f"persistent contrails on {r['n_persistent']:.0f}/{r['n_flights']:.0f} flights",
                     (x_lab, r["flight_level"]), ha="left", va="center", fontsize=8.5, color=MUTED,
                     xytext=(10, 0), textcoords="offset points",
@@ -410,7 +423,8 @@ def plot_altitude(table, basic_t, path, reference_hPa=cfg.COCIP_REFERENCE_HPA):
     ax.set_ylabel("Cruise level (ISA)", color=INK)
     ax.set_title(f"Contrails vs cruise altitude, LAX → JMK, {t['n_flights'].max():.0f} weekly "
                  "flights of 2019 (dotted: G650ER set-1 cruise)", fontsize=10, color=INK)
-    ax.legend(frameon=False, loc="center", bbox_to_anchor=(0.6, 0.72), fontsize=9)
+    ax.legend(frameon=False, loc="center right", bbox_to_anchor=(0.9, 0.635), fontsize=9,
+              title="bars: 5–95 % over flights", title_fontsize=8.5)
     fig.savefig(path, dpi=200, bbox_inches="tight")
     plt.close(fig)
 

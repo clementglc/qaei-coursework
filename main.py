@@ -481,6 +481,10 @@ def write_numerical(path, label, mission, results, extra=None):
                       f"{r['n_flights']:.0f}",
                       f"{tag}_BAU_tCO2eq = {r['BAU_ref_tCO2eq']:.4e} [{r['BAU_none_tCO2eq']:.4e}]",
                       f"{tag}_SAF_tCO2eq = {r['SAF_ref_tCO2eq']:.4e} [{r['SAF_none_tCO2eq']:.4e}]",
+                      f"{tag}_BAU_tCO2eq_flight_bootstrap_p05_p95 = {r['BAU_ref_p05_tCO2eq']:.4e} / "
+                      f"{r['BAU_ref_p95_tCO2eq']:.4e}",
+                      f"{tag}_SAF_tCO2eq_flight_bootstrap_p05_p95 = {r['SAF_ref_p05_tCO2eq']:.4e} / "
+                      f"{r['SAF_ref_p95_tCO2eq']:.4e}",
                       f"{tag}_SAF_change_pct = {r['SAF_change_ref_pct']:.1f} "
                       f"[{r['SAF_change_none_pct']:.1f}]",
                       f"{tag}_EF_ratio_to_LONG_files = {r['ratio_to_files']:.3f}",

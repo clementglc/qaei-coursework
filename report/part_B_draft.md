@@ -24,7 +24,7 @@ bound.
 Table 3 lists every term and Figure 2 compares them. Under BAU, the airline causes 1.09 deaths per year
 through surface ozone and PM2.5, 39.6 kt CO2eq of climate impact and 27.5 M USD
 of damages. Air quality makes up 67 % of these damages. CO2 makes up 30 %,
-NOx-driven climate effects 3 %, and contrails about nothing at FL428 (Part A).
+NOx-driven climate effects 3 %, and contrails almost nothing at FL428 (Part A).
 
 SAF reduces the damages by 0.96 M USD per year (3.5 %):
 
@@ -43,8 +43,9 @@ costs 1 079 USD more per one-way flight and avoids 116 USD of damages.
 Table 4 splits the balance into three terms. Under the specification, SAF
 loses 8.0 M USD per year: the fuel surcharge (9.0 M USD) dwarfs the avoided
 NOx and air-quality damages (0.96 M USD) and the contrail term is close to
-zero. Each tonne of CO2eq avoided costs about 57 000 USD, 250 times the social
-cost of carbon (226 USD per tonne, US EPA 2023).
+zero. If the surcharge is charged to climate alone, each tonne of CO2eq avoided
+costs about 57 000 USD, 250 times the social cost of carbon (226 USD per tonne,
+US EPA 2023).
 
 The life-cycle credit is the term that would change this. IATA (2026) puts the
 typical life-cycle CO2 cut of SAF at around 80 %, varying with the feedstock
@@ -58,7 +59,8 @@ premium of 84 % instead of 100 %.
 The cruise level shifts the picture more than any other assumption. If the
 aircraft flew at FL362, two kilometres lower, SAF would
 also avoid 4.8 M USD of contrail damages each year (Monte Carlo 5-95 %: 1.1 to
-6.5 M USD). The balance would reach -3.2 M USD under the specification and
+6.5 M USD; the reference value sits near the top because half of the draws
+drop the humidity correction). The balance would reach -3.2 M USD under the specification and
 turn positive with a 50 % life-cycle credit (+0.9 M USD). With the basic method,
 whose contrail files do not respond to nvPM, the SAF balance stays at -8.0 M USD
 whatever the altitude, although contrails then dominate the damages (61 % of
@@ -69,8 +71,9 @@ whatever the altitude, although contrails then dominate the damages (61 % of
 Three choices weigh on the result more than the rest.
 
 - Valuation: I apply a US value of a statistical life (17 M USD) to every death
-  worldwide, as in Tutorial 4. Most of these deaths occur in Asia and Europe;
-  country-specific values would lower the air-quality damages, and with them
+  worldwide, as in Tutorial 4, although most of the exposed population lives
+  outside the United States; country-specific values would lower the air-quality
+  damages, and with them
   the SAF benefit, which is mostly an air-quality benefit.
 - Scope: the model covers cruise only. Take-off and landing emissions near Los
   Angeles and Mykonos would add local air-quality damages that SAF's lower nvPM
@@ -98,8 +101,9 @@ the sum: SAF loses on each term alone.
 
 I do not recommend switching the fleet to SAF on the terms of the
 specification. At twice the price of kerosene it costs the airline 9.0 M USD a
-year and avoids 1.0 M USD of damages, because the G650ER already cruises above
-the moist layers where persistent contrails form. The airline's best climate
+year and avoids 1.0 M USD of damages, because the specification gives SAF no
+CO2 benefit and the G650ER already cruises above the moist layers where
+persistent contrails form. The airline's best climate
 measure is one it already takes: it should keep cruising near FL430, and treat any request to fly lower, such as an assigned North Atlantic track,
 as a climate cost, since at FL362 its contrails would add about 53 kt CO2eq a
 year, more than its CO2. If the airline buys SAF, it should buy it for its

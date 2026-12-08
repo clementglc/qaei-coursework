@@ -75,8 +75,9 @@ from about 0 to 53 kt CO2eq. The rest matters less.
 
 A Monte Carlo of 10 000 draws combines a bootstrap of the flights, the humidity
 case (one draw in two) and the efficacy. At FL362, BAU contrails reach 31 kt
-CO2eq per year [13-71, 5-95 %] and SAF avoids 12 kt [5-29]. At FL428 the whole
-5-95 % range stays within 0.2 t of zero.
+CO2eq per year [13-71, 5-95 %] and SAF avoids 12 kt [5-29]. The median is
+below Table 1 (53 kt) because half of the draws drop the humidity correction. At
+FL428 the whole 5-95 % range stays within 0.2 t of zero.
 
 ## A5. Comparison with the basic method
 
@@ -84,9 +85,7 @@ Table 2 sums up both methods. Only the contrail term differs: the advanced
 method removes the 188 kt CO2eq of the basic one, so annual damages fall from
 70.1 to 27.5 M USD, two thirds of them from air quality. The SAF balance stays
 at -8.0 M USD, because the basic files ignore particle number and at FL428 SAF
-has almost no contrails to reduce. Where contrails exist, halving the particle
-number cuts their impact by about 40 % (Table 1): the cruise level decides the
-contrail term far more than the fuel does.
+has almost no contrails to reduce.
 
 ## References to check
 
