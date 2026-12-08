@@ -11,16 +11,28 @@ run at each level below for BAU and SAF, with and without humidity scaling.
 | FL362 (225 hPa) | 51/52 | 53.1 [20.0] | 31.8 [12.6] | -40 % [-37 %] | 0.26 (0.59) |
 | FL387 (200 hPa) | 39/52 | 23.9 [9.7] | 14.2 [6.1] | -40 % [-38 %] | 0.12 (0.25) |
 | FL409 (180 hPa) | 19/52 | 9.6 [4.5] | 6.0 [3.1] | -37 % [-32 %] | 0.05 (0.32) |
-| FL428 (163.7 hPa, G650ER) | 1/52 (95 % upper bound 8.8 %) | ≈ 0 (-0.0001) [0] | ≈ 0 [0] | n/a | ≈ 0 |
-| Basic method (LONG files) | 364/365 flights with EF != 0 | 188.5 | 188.5 | 0 % | 1 |
+| FL428 (163.7 hPa, G650ER) | 1/52 (bound 8.8 %) | ≈ 0 (-0.0001) [0] | ≈ 0 [0] | n/a | ≈ 0 |
+| Basic method (LONG files) | 364/365 (EF != 0) | 188.5 | 188.5 | 0 % | 1 |
 
 Reference humidity scaling (Teoh et al. 2022) first, no scaling in brackets. No
 scaling underestimates ice supersaturation in ERA5, so the bracketed values act
-as a lower bound. FL from ISA. The one FL428 contrail (3 Dec 2019, BAU and SAF)
-lives 0.4 h over 30 km and cools slightly (EF -2.2e10 J, against a mean of
-9.3e14 J per flight in the LONG files).
+as a lower bound. FL from ISA; bound = 95 % upper bound on the share of flights.
+The FL428 contrail has EF -2.2e10 J, against 9.3e14 J per flight in the LONG files.
 
-## Table 2. Annual impacts, BAU vs SAF (advanced method, contrails at FL428)
+## Table 2. Summary of results per year, basic and advanced methods, BAU and SAF
+
+| | Basic, BAU | Basic, SAF | Advanced, BAU | Advanced, SAF |
+|---|---|---|---|---|
+| Cruise fuel [t] / NOx [t NO2] | 11 532 / 90.1 | 11 532 / 85.6 | 11 532 / 90.1 | 11 532 / 85.6 |
+| Deaths per year (O3 + PM2.5) | 1.09 | 1.04 | 1.09 | 1.04 |
+| Climate, contrails [kt CO2eq] | 188.5 | 188.5 | ≈ 0 | ≈ 0 |
+| Climate, total [kt CO2eq] | 228.0 | 227.9 | 39.6 | 39.4 |
+| Damages [M USD2024] | 70.10 | 69.13 | 27.50 | 26.54 |
+| Fuel cost [M USD2024] | 8.98 | 17.95 | 8.98 | 17.95 |
+| SAF net balance [M USD2024] | | -8.01 | | -8.01 |
+| Damages per passenger [USD] | 8 423 | 8 307 | 3 305 | 3 189 |
+
+## Table 3. Annual impacts, BAU vs SAF (advanced method, contrails at FL428)
 
 | | BAU | SAF | SAF - BAU |
 |---|---|---|---|
@@ -39,7 +51,7 @@ lives 0.4 h over 30 km and cools slightly (EF -2.2e10 J, against a mean of
 | Fuel cost | 8.98 | 17.95 | +8.98 |
 | Damages per passenger [USD] | 3 305 | 3 189 | -116 |
 
-## Table 3. SAF net balance in three terms [M USD2024/yr] (> 0: SAF worth it)
+## Table 4. SAF net balance in three terms [M USD2024/yr] (> 0: SAF worth it)
 
 The specification gives SAF no CO2 benefit (same combustion CO2, no life-cycle
 credit): the reference balance follows it, the 50 % and 80 % life-cycle credits

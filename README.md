@@ -48,7 +48,7 @@ Simulations CoCiP (pycontrails 0.66.1) faites par nous, météo ERA5 2019, avec 
 
 - **Référence** : niveau de croisière du set 1 (163,7 hPa, FL428).
 - **Sensibilité à l'altitude** : les 5 niveaux sur les mêmes 52 vols. 225 hPa sert de sensibilité au set 4.
-- **Validation** : à 250 hPa (FL340 ; Seb indique seulement que les fichiers LONG sont à une altitude basse pour un G650ER, et notre validation suggère qu'ils sont proches de 250 hPa), on compare l'EF vol par vol avec celui des fichiers (rapport et corrélation).
+- **Validation** : à 250 hPa (FL340, 10,4 km : notre niveau le plus proche des fichiers LONG, que Seb indique simulés vers 10 000 m, soit environ 265 hPa en ISA), on compare l'EF vol par vol avec celui des fichiers (rapport et corrélation).
 - **Météo** : les mêmes 6 variables (t, q, u, v, w, ciwc) sur 150-300 hPa pour tous les vols ; fichiers CDS pour les vols du 15 (z et cc retirés, effet < 0,1 % sur l'EF), copie ARCO-ERA5 sur Google Cloud pour les autres (même réanalyse ; écart avec le CDS < 3e-4 K sur la température).
 
 `main.py` lit seulement les résultats pré-calculés, versionnés dans `data_advanced/cocip_weekly_full.csv`. Pour les régénérer :

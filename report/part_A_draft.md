@@ -7,8 +7,9 @@ the altitude figure. Numbers from Results_Advanced/ and report/tables.md.
 
 With the basic method, contrails make up 83 % of the airline's climate impact
 (188 kt CO2eq per year). Yet the pre-computed files ignore the particle number
-emitted, so they cannot tell BAU from SAF, and Dr Eastham confirmed that they
-sit at a low altitude for a G650ER. I therefore ran the contrail model myself.
+emitted, so they cannot tell BAU from SAF, and Dr Eastham indicated that they
+were run at about 10 000 m, well below the G650ER cruise level. I therefore ran
+the contrail model myself.
 
 I used CoCiP (Schumann, 2012) in pycontrails 0.66.1, driven by hourly ERA5
 reanalysis at 0.25° (Hersbach et al., 2020) on 150-300 hPa over 20-85°N,
@@ -30,11 +31,13 @@ the basic method.
 ## A2. Validation
 
 Before trusting a result close to zero, I checked that my set-up reproduces the
-course files. At 250 hPa my EF follows them flight by flight (r = 0.91 over the
-52 flights), which suggests the files were run close to that level. In
-magnitude it reaches 36 % of theirs: the files come from an undocumented
-reference aircraft, with its own fuel burn, soot emissions and wingspan, so I
-rely on the correlation, not on the totals.
+course files. My lowest level, 250 hPa (10.4 km), is the closest to their
+altitude of about 10 000 m (265 hPa), and there my EF follows them flight by
+flight (r = 0.91 over the 52 flights). In magnitude it reaches 36 % of theirs.
+The files come from an undocumented reference aircraft, with its own fuel burn,
+soot emissions and wingspan, and they sit about 400 m lower, where my results
+show contrails grow stronger. I therefore rely on the correlation, not on the
+totals.
 
 Two checks mattered. CoCiP reads the meteorology a few hundred metres below the
 flight level for the wake-vortex sinking; with a grid ending at 250 hPa, a
@@ -45,8 +48,7 @@ grid to 300 hPa. The ARCO-ERA5 copy also matches the Copernicus files
 ## A3. Result: contrails against cruise altitude
 
 Table 1 and Figure X follow the same 52 flights from FL340 to FL428. Persistent
-contrails form on 52 flights at FL340, 51 at FL362, 39 at FL387 and 19 at
-FL409. At FL428 a single flight keeps one: on 3 December it lives 25 minutes
+contrails become rarer with altitude. At FL428 a single flight keeps one: on 3 December it lives 25 minutes
 over 30 km and cools slightly. The contrail impact at the G650ER cruise level is
 therefore about zero, and one event in 52 bounds the share of flights with
 persistent contrails below 8.8 % at 95 % confidence.
@@ -67,8 +69,8 @@ from about 0 to 53 kt CO2eq. The rest matters less.
 - Humidity: without correction, the EF at FL362 falls by a factor of 2.6. ERA5
   underestimates ice supersaturation, so I treat this case as a lower bound;
   Table 1 shows both.
-- Flight profile: I model a constant cruise level, without the climb and descent
-  through lower, moister air.
+- Flight profile: constant cruise level, without the climb and descent through
+  moister air.
 - Efficacy: triangular law (0.21, 0.42, 0.63) around Lee et al. (2021).
 
 A Monte Carlo of 10 000 draws combines a bootstrap of the flights, the humidity
@@ -78,12 +80,13 @@ CO2eq per year [13-71, 5-95 %] and SAF avoids 12 kt [5-29]. At FL428 the whole
 
 ## A5. Comparison with the basic method
 
-The basic method gives 188 kt CO2eq of contrails and 70.1 M USD of damages per
-year; the advanced method gives about 0 kt and 27.5 M USD, two thirds of which
-come from air quality. It also captures what the basic method cannot: when
-contrails exist, halving the particle number cuts their impact by about 40 %
-(Table 1). For this airline, the cruise level decides the contrail term far more
-than the fuel does; Part B draws the consequences for SAF.
+Table 2 sums up both methods. Only the contrail term differs: the advanced
+method removes the 188 kt CO2eq of the basic one, so annual damages fall from
+70.1 to 27.5 M USD, two thirds of them from air quality. The SAF balance stays
+at -8.0 M USD, because the basic files ignore particle number and at FL428 SAF
+has almost no contrails to reduce. Where contrails exist, halving the particle
+number cuts their impact by about 40 % (Table 1): the cruise level decides the
+contrail term far more than the fuel does.
 
 ## References to check
 

@@ -9,7 +9,7 @@ G650ER cruise level (FL428) unless stated.
 The airline flies a G650ER between Los Angeles and Mykonos twice a day, 730
 flights a year with 11.4 passengers on board (19 seats, 60 % load factor). Each
 flight burns 15.8 t of fuel in cruise, so the year adds up to 11 532 t of fuel,
-36 442 t of CO2 and 90 t of NOx (Table 2).
+36 442 t of CO2 and 90 t of NOx (Table 3).
 
 The specification defines SAF by four changes: 5 % less NOx, 50 % fewer
 non-volatile particles (nvPM), no sulphur and a fuel price twice as high. The
@@ -21,7 +21,7 @@ bound.
 
 ## B2. Impacts, BAU against SAF
 
-Table 2 lists every term and Figure 2 compares them. Under BAU, the airline causes 1.09 deaths per year
+Table 3 lists every term and Figure 2 compares them. Under BAU, the airline causes 1.09 deaths per year
 through surface ozone and PM2.5, 39.6 kt CO2eq of climate impact and 27.5 M USD
 of damages. Air quality makes up 67 % of these damages. CO2 makes up 30 %,
 NOx-driven climate effects 3 %, and contrails about nothing at FL428 (Part A).
@@ -40,7 +40,7 @@ costs 1 079 USD more per one-way flight and avoids 116 USD of damages.
 
 ## B3. Cost-benefit balance
 
-Table 3 splits the balance into three terms. Under the specification, SAF
+Table 4 splits the balance into three terms. Under the specification, SAF
 loses 8.0 M USD per year: the fuel surcharge (9.0 M USD) dwarfs the avoided
 NOx and air-quality damages (0.96 M USD) and the contrail term is close to
 zero. Each tonne of CO2eq avoided costs about 57 000 USD, 250 times the social
