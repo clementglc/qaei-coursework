@@ -44,7 +44,7 @@ loses 8.0 M USD per year, because the fuel surcharge (9.0 M USD) is much larger
 than the avoided NOx and air-quality damages (0.96 M USD), and the contrail term
 is close to zero. If the whole surcharge is attributed to the climate benefit
 only, each tonne of CO2eq avoided costs about 57 000 USD, which is 250 times
-the social cost of carbon (226 USD per tonne, US EPA 2023).
+the social cost of carbon (226 USD per tonne, as given in the specification).
 
 The result would change if a life-cycle credit was included. According to IATA
 (2026), SAF typically reduces life-cycle CO2 by around 80 %, depending on the

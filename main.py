@@ -285,47 +285,45 @@ def calc_impacts(result, gc, distance_km, scenario):
 
 
 def plot_damages(results, path):
-    """Annual damages by component and fuel cost, BAU vs SAF (horizontal stacked bars).
-    Categorical slots in fixed order; fuel cost (not a damage) in neutral grey with
-    hatching; values written on the segments (the table in the report gives them all)."""
-    parts = [("Air quality, O$_3$", "cost_aq_O3_usd", "#2a78d6"),
-             ("Air quality, PM$_{2.5}$", "cost_aq_PM25_usd", "#eb6834"),
-             ("Climate, CO$_2$", "cost_climate_CO2_usd", "#1baf7a"),
-             ("Climate, NO$_x$", "cost_climate_NOx_usd", "#eda100"),
-             ("Climate, contrails", "cost_climate_contrails_usd", "#e87ba4")]
+    """Annual damages by component and fuel cost, BAU vs SAF, as a plain stacked
+    bar chart (spreadsheet style), values written on the segments."""
+    parts = [("Air quality, O$_3$", "cost_aq_O3_usd", "#4472C4"),
+             ("Air quality, PM$_{2.5}$", "cost_aq_PM25_usd", "#ED7D31"),
+             ("Climate, CO$_2$", "cost_climate_CO2_usd", "#70AD47"),
+             ("Climate, NO$_x$", "cost_climate_NOx_usd", "#FFC000"),
+             ("Climate, contrails", "cost_climate_contrails_usd", "#5B9BD5"),
+             ("Fuel cost", "fuel_cost_usd", "#A5A5A5")]
     vals = {n: r["impacts"]["valuation"] for n, r in results.items()}
     # contrails drawn only where they matter (about zero with CoCiP at FL428)
     parts = [p for p in parts if p[1] != "cost_climate_contrails_usd"
              or max(abs(v[p[1]]) for v in vals.values()) > 0.01 * vals["BAU"]["damages_total_usd"]]
     names = ["SAF", "BAU"]                                  # BAU on top
-    fig, ax = plt.subplots(figsize=(9, 3.0))
-    for y, n in enumerate(names):
-        left = 0.0
-        for label, key, color in parts + [("Fuel cost (not a damage)", "fuel_cost_usd", "#d3d2cd")]:
-            w = vals[n][key] / 1e6
-            ax.barh(y, w, left=left, height=0.55, color=color, edgecolor="white", linewidth=1.5,
-                    hatch="///" if key == "fuel_cost_usd" else None,
-                    label=label if y == 0 else None)
-            if w > 1.5:
-                ax.text(left + w / 2, y, f"{w:.1f}", ha="center", va="center", fontsize=9,
-                        color="#0b0b0b")
-            left += w
-        d, f = vals[n]["damages_total_usd"] / 1e6, vals[n]["fuel_cost_usd"] / 1e6
-        ax.text(left + 0.4, y, f"damages {d:.1f} + fuel {f:.1f} = {d + f:.1f}", va="center",
-                fontsize=9, color="#52514e")
-    ax.set_yticks(range(len(names)), names)
-    ax.set_xlim(0, max(v["damages_total_usd"] + v["fuel_cost_usd"] for v in vals.values()) / 1e6 * 1.38)
-    ax.set_xlabel("M USD$_{2024}$ per year", color="#0b0b0b")
-    for s in ("top", "right"):
-        ax.spines[s].set_visible(False)
-    ax.spines["left"].set_color("#8c8b87")
-    ax.spines["bottom"].set_color("#8c8b87")
-    ax.tick_params(colors="#52514e", labelcolor="#0b0b0b")
-    ax.grid(axis="x", color="#e6e5e0", linewidth=0.6)
-    ax.set_axisbelow(True)
-    ax.legend(frameon=False, ncol=3, loc="lower left", bbox_to_anchor=(0, 1.02), fontsize=8.5)
-    fig.savefig(path, dpi=200, bbox_inches="tight")
-    plt.close(fig)
+    with plt.rc_context({"font.family": "Calibri", "font.size": 11}):
+        fig, ax = plt.subplots(figsize=(8, 3.0))
+        for y, n in enumerate(names):
+            left = 0.0
+            for label, key, color in parts:
+                w = vals[n][key] / 1e6
+                ax.barh(y, w, left=left, height=0.55, color=color, edgecolor="white",
+                        linewidth=0.8, label=label if y == 0 else None)
+                if w > 1.5:
+                    ax.text(left + w / 2, y, f"{w:.1f}", ha="center", va="center",
+                            fontsize=10, color="white" if color != "#FFC000" else "#262626")
+                left += w
+            ax.text(left + 0.5, y, f"{left:.1f}", va="center", fontsize=10, color="#404040")
+        ax.set_yticks(range(len(names)), names)
+        ax.set_xlim(0, max(v["damages_total_usd"] + v["fuel_cost_usd"] for v in vals.values()) / 1e6 * 1.1)
+        ax.set_xlabel("M USD (2024) per year")
+        ax.xaxis.grid(True, color="#D9D9D9", linewidth=0.8)
+        ax.set_axisbelow(True)
+        for side in ("top", "right", "bottom"):
+            ax.spines[side].set_visible(False)
+        ax.spines["left"].set_color("#BFBFBF")
+        ax.tick_params(length=0)
+        ax.legend(frameon=False, ncol=5, loc="upper center", bbox_to_anchor=(0.5, -0.25),
+                  fontsize=9.5, handlelength=1.2, columnspacing=1.0)
+        fig.savefig(path, dpi=200, bbox_inches="tight")
+        plt.close(fig)
 
 
 def print_impacts(name, r):

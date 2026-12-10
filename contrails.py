@@ -392,41 +392,37 @@ def plot_monte_carlo(mc, path):
 
 
 def plot_altitude(table, basic_t, path, reference_hPa=cfg.COCIP_REFERENCE_HPA):
-    """Annual contrail CO2eq (BAU, SAF; reference humidity scaling) against the
-    cruise level, on the same weekly flights, with the basic-method value."""
+    """Annual contrail CO2eq (BAU, SAF; reference humidity scaling) per cruise
+    level, on the same weekly flights, as a plain clustered column chart
+    (spreadsheet style). Error bars: 5-95 % bootstrap over flights. The
+    basic-method value is given in the caption and in Table 1."""
     t = table.sort_values("altitude_m")
-    y = t["flight_level"].to_numpy()
-    fig, ax = plt.subplots(figsize=(8, 4.8))
-    _style(ax)
-    ax.axvline(basic_t / 1e3, color=INK, linestyle="--", linewidth=1.2,
-               label=f"Basic method (LONG files): {basic_t / 1e3:,.0f} kt")
-    for s, col, mk, ms, lab in (("BAU", WARM, "-o", 8, "CoCiP, BAU"),
-                                ("SAF", SAF_COLOR, "-D", 7, "CoCiP, SAF nvPM −50 %")):
-        x = t[f"{s}_ref_tCO2eq"].to_numpy() / 1e3
-        lo = x - t[f"{s}_ref_p05_tCO2eq"].to_numpy() / 1e3
-        hi = t[f"{s}_ref_p95_tCO2eq"].to_numpy() / 1e3 - x
-        ax.errorbar(x, y, xerr=[np.clip(lo, 0, None), np.clip(hi, 0, None)], fmt=mk,
-                    color=col, linewidth=2, ms=ms, capsize=3, elinewidth=1.2, label=lab)
-    xmax = max(basic_t / 1e3, t["BAU_ref_p95_tCO2eq"].max() / 1e3) * 1.08
-    for _, r in t.iterrows():
-        x_lab = max(r["BAU_ref_p95_tCO2eq"], r["SAF_ref_p95_tCO2eq"], 0) / 1e3
-        ax.annotate(f"persistent contrails on {r['n_persistent']:.0f}/{r['n_flights']:.0f} flights",
-                    (x_lab, r["flight_level"]), ha="left", va="center", fontsize=8.5, color=MUTED,
-                    xytext=(10, 0), textcoords="offset points",
-                    bbox=dict(boxstyle="square,pad=0.1", fc="white", ec="none"))
-    ref = t[t["pressure_hPa"].round(1) == round(reference_hPa, 1)]
-    if len(ref):
-        ax.axhline(ref["flight_level"].iloc[0], color=MUTED, linewidth=0.8, linestyle=":")
-    ax.set_yticks(y, [f"FL{fl:.0f}\n{p:g} hPa" for fl, p in zip(y, t["pressure_hPa"])])
-    ax.set_xlim(-0.02 * xmax, xmax)
-    ax.set_xlabel("Annual contrail climate impact [kt CO$_2$eq yr$^{-1}$]", color=INK)
-    ax.set_ylabel("Cruise level (ISA)", color=INK)
-    ax.set_title(f"Contrails vs cruise altitude, LAX → JMK, {t['n_flights'].max():.0f} weekly "
-                 "flights of 2019 (dotted: G650ER set-1 cruise)", fontsize=10, color=INK)
-    ax.legend(frameon=False, loc="center right", bbox_to_anchor=(0.9, 0.635), fontsize=9,
-              title="bars: 5–95 % over flights", title_fontsize=8.5)
-    fig.savefig(path, dpi=200, bbox_inches="tight")
-    plt.close(fig)
+    x = np.arange(len(t))
+    w = 0.36
+    with plt.rc_context({"font.family": "Calibri", "font.size": 11}):
+        fig, ax = plt.subplots(figsize=(8, 3.3))
+        for k, (s, col, lab) in enumerate((("BAU", "#4472C4", "BAU (kerosene)"),
+                                          ("SAF", "#ED7D31", "SAF (nvPM -50 %)"))):
+            v = t[f"{s}_ref_tCO2eq"].to_numpy() / 1e3
+            lo = np.clip(v - t[f"{s}_ref_p05_tCO2eq"].to_numpy() / 1e3, 0, None)
+            hi = np.clip(t[f"{s}_ref_p95_tCO2eq"].to_numpy() / 1e3 - v, 0, None)
+            ax.bar(x + (k - 0.5) * w, v, w, color=col, label=lab,
+                   yerr=[lo, hi], capsize=3, error_kw={"elinewidth": 1, "ecolor": "#404040"})
+        labels = [f"FL{fl:.0f}\n({n:.0f}/{m:.0f} flights)" for fl, n, m in
+                  zip(t["flight_level"], t["n_persistent"], t["n_flights"])]
+        ax.set_xticks(x, labels)
+        ax.set_xlabel("Cruise level (persistent contrails / flights simulated)")
+        ax.set_ylabel("Contrail impact [kt CO$_2$eq per year]")
+        ax.yaxis.grid(True, color="#D9D9D9", linewidth=0.8)
+        ax.set_axisbelow(True)
+        for side in ("top", "right", "left"):
+            ax.spines[side].set_visible(False)
+        ax.spines["bottom"].set_color("#BFBFBF")
+        ax.tick_params(axis="y", length=0)
+        ax.tick_params(axis="x", length=0)
+        ax.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.2), ncol=2)
+        fig.savefig(path, dpi=200, bbox_inches="tight")
+        plt.close(fig)
 
 
 # ---------------------------------------------------------------------------
