@@ -5,87 +5,86 @@ the altitude figure. Numbers from Results_Advanced/ and report/tables.md.
 
 ## A1. Choice and set-up
 
-With the basic method, contrails make up 83 % of the airline's climate impact
-(188 kt CO2eq per year). Yet the pre-computed files ignore the particle number
-emitted, so they cannot tell BAU from SAF, and Dr Eastham indicated that they
-were run at about 10 000 m, well below the G650ER cruise level. I therefore ran
-the contrail model myself.
+In the basic method, contrails account for 83 % of the airline's climate impact
+(188 kt CO2eq per year). However, the pre-computed files do not depend on the
+number of particles emitted, so they cannot separate BAU from SAF, and Dr
+Eastham indicated that they were run at about 10 000 m, well below the G650ER
+cruise level. I therefore ran the contrail model myself.
 
-I used CoCiP (Schumann, 2012) in pycontrails 0.66.1, driven by hourly ERA5
+I used CoCiP (Schumann, 2012) in pycontrails 0.66.1 with hourly ERA5
 reanalysis at 0.25° (Hersbach et al., 2020) on 150-300 hPa over 20-85°N,
-140°W-60°E, from departure to 20 h after arrival (the maximum contrail age in
-CoCiP). Each flight follows the great circle of the LONG files and leaves LAX at
-01:00 UTC, as in those files; Dr Eastham accepted this choice if explained. The
-aircraft takes its set-1 fuel flow, overall efficiency and nvPM number index
-(1.38e15 per kg of fuel); SAF halves this index.
+140°W-60°E, until 20 h after arrival (the maximum contrail age in CoCiP). The
+flights follow the great circle of the LONG files and leave LAX at 01:00 UTC
+like in those files, which Dr Eastham accepted if explained. The aircraft uses
+the set-1 fuel flow, overall efficiency and nvPM number index (1.38e15 per kg
+of fuel), and SAF halves this index.
 
-I simulated 52 flights, one every seven days of 2019, which covers every season.
-A full year was out of reach: the meteorology of one flight means 20 GB to read
-from the ARCO-ERA5 copy, and Copernicus requests waited 8 to 12 hours each. Each
-flight ran at five constant levels, from 250 hPa (FL340) to 163.7 hPa (FL428, the
-set-1 cruise level), for BAU and SAF, with the humidity correction of Teoh et
-al. (2022) as reference and without it as a low case. The mean energy forcing
-(EF) per flight, times 730 flights, gives the annual EF, converted to CO2eq as in
-the basic method.
+I simulated 52 flights, one every seven days of 2019, to cover every season.
+A full year was not possible: one flight needs about 20 GB of meteorology from
+the ARCO-ERA5 copy, and Copernicus requests waited 8 to 12 hours each. Each
+flight was run at five constant levels from 250 hPa (FL340) to 163.7 hPa
+(FL428, the set-1 cruise level), for BAU and SAF, with the humidity correction
+of Teoh et al. (2022) as reference and without it as a low case. The mean
+energy forcing (EF) per flight is multiplied by 730 flights and converted to
+CO2eq as in the basic method.
 
 ## A2. Validation
 
-Before trusting a result close to zero, I checked that my set-up reproduces the
-course files. My lowest level, 250 hPa (10.4 km), is the closest to their
-altitude of about 10 000 m (265 hPa), and there my EF follows them flight by
-flight (r = 0.91 over the 52 flights). In magnitude it reaches 36 % of theirs.
-The files come from an undocumented reference aircraft, with its own fuel burn,
-soot emissions and wingspan, and they sit about 400 m lower, where my results
-show contrails grow stronger. I therefore rely on the correlation, not on the
-totals.
+As the final result is close to zero, I first checked that my set-up
+reproduces the course files. My lowest level, 250 hPa (10.4 km), is the closest
+to their altitude of about 10 000 m (265 hPa). There my EF follows the files
+flight by flight (r = 0.91 over the 52 flights), but it is only 36 % of their
+magnitude. This is expected, since the files use an undocumented reference
+aircraft (different fuel burn, soot emissions and wingspan) and are about
+400 m lower, where my results show stronger contrails. I therefore rely on the
+correlation rather than on the totals.
 
-Two checks mattered. CoCiP reads the meteorology a few hundred metres below the
-flight level for the wake-vortex sinking; with a grid ending at 250 hPa, a
-flight at 245 hPa lost every contrail without any warning, so I extended the
-grid to 300 hPa. The ARCO-ERA5 copy also matches the Copernicus files
+I also had to fix one problem: CoCiP reads the meteorology a few hundred metres
+below the flight level for the wake-vortex sinking, and with a grid ending at
+250 hPa a flight at 245 hPa lost all its contrails without any warning, so I
+extended the grid to 300 hPa. The ARCO-ERA5 copy matches the Copernicus files
 (temperature within 3e-4 K).
 
 ## A3. Result: contrails against cruise altitude
 
-Table 1 and Figure X follow the same 52 flights from FL340 to FL428. Persistent
-contrails become rarer with altitude. At FL428 a single flight keeps one: on 3 December it lives 25 minutes
-over 30 km and cools slightly. The contrail impact at the G650ER cruise level is
-therefore about zero, and one event in 52 bounds the share of flights with
-persistent contrails below 8.8 % at 95 % confidence.
+Table 1 and Figure X show the same 52 flights from FL340 to FL428. Persistent
+contrails become less frequent with altitude. At FL428 only one flight keeps
+one (3 December), which lasts 25 minutes over 30 km and cools slightly. The
+contrail impact at the G650ER cruise level is therefore about zero, and with
+one event in 52 flights the share of flights with persistent contrails is below
+8.8 % at 95 % confidence.
 
-Contrails do form on every flight at FL428: the Schmidt-Appleman criterion
-holds over up to 8 200 km. They cannot persist, because the route runs above
+Contrails still form on every flight at FL428 (the Schmidt-Appleman criterion
+is met over up to 8 200 km), but they cannot persist because the route is above
 the tropopause in dry stratospheric air (median relative humidity over ice of
-0.02 to 0.10 on the flights I diagnosed), and the crystals sublimate within
+0.02 to 0.10 on the flights I checked), so the crystals sublimate within
 minutes. Two kilometres lower, the route crosses ice-supersaturated layers on
 almost every flight.
 
 ## A4. Uncertainty
 
-Cruise altitude dominates: from FL428 to FL362 the annual contrail impact rises
-from about 0 to 53 kt CO2eq. The rest matters less.
+Cruise altitude is the main source of uncertainty: from FL428 to FL362 the
+annual contrail impact goes from about 0 to 53 kt CO2eq. The others are smaller:
 
 - Sample: 52 flights bound the frequency at FL428 to 8.8 %, not to zero.
-- Humidity: without correction, the EF at FL362 falls by a factor of 2.6. ERA5
-  underestimates ice supersaturation, so I treat this case as a lower bound;
-  Table 1 shows both.
-- Flight profile: constant cruise level, without the climb and descent through
-  moister air.
-- Efficacy: triangular law (0.21, 0.42, 0.63) around Lee et al. (2021).
+- Humidity: without correction, the EF at FL362 is 2.6 times lower. ERA5
+  underestimates ice supersaturation, so I treat this case as a lower bound.
+- Flight profile: constant cruise level, without the climb and descent.
+- Efficacy: triangular distribution (0.21, 0.42, 0.63) around Lee et al. (2021).
 
 A Monte Carlo of 10 000 draws combines a bootstrap of the flights, the humidity
-case (one draw in two) and the efficacy. At FL362, BAU contrails reach 31 kt
-CO2eq per year [13-71, 5-95 %] and SAF avoids 12 kt [5-29]. The median is
-below Table 1 (53 kt) because half of the draws drop the humidity correction. At
-FL428 the whole 5-95 % range stays within 0.2 t of zero.
+case (probability 1/2) and the efficacy. At FL362, BAU contrails give 31 kt
+CO2eq per year [13-71, 5-95 %] and SAF avoids 12 kt [5-29]. The median is lower
+than in Table 1 (53 kt) because half of the draws have no humidity correction.
+At FL428 the whole 5-95 % range is within 0.2 t of zero.
 
 ## A5. Comparison with the basic method
 
-Table 2 sums up both methods. Only the contrail term differs: the advanced
-method removes the 188 kt CO2eq of the basic one, so annual damages fall from
-70.1 to 27.5 M USD, two thirds of them from air quality. The SAF balance stays
-at -8.0 M USD, because the basic files ignore particle number and at FL428 SAF
-has almost no contrails to reduce.
+Table 2 sums up both methods. Only the contrail term changes: the advanced
+method removes the 188 kt CO2eq of the basic method, so the damages go down
+from 70.1 to 27.5 M USD per year, two thirds of which come from air quality.
+The SAF balance is -8.0 M USD in both cases, because the basic files do not
+depend on particle number and at FL428 there are almost no contrails to reduce.
 
 ## References to check
 
